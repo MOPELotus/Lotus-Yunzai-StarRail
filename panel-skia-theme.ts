@@ -79,6 +79,7 @@ export function relicPortrait(ctx: Context, icon: Image | undefined, x: number, 
   if (!icon) return;
   const pixelScale = nativeImageRasterScale() === 1 ? ctx.getTransform().a : density;
   const mask = new Canvas(size * pixelScale, size * pixelScale);
+  mask.gpu = ctx.canvas.gpu;
   const layer = mask.getContext("2d");
   layer.scale(pixelScale, pixelScale);
   picture(layer, icon, 0, 0, size, size);

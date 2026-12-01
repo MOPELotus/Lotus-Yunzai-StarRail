@@ -4,7 +4,7 @@ const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { withReadRetries } from "@lotus-yunzai/http";
 import { createReadStream, type ReadStream } from "node:fs";
 import { join } from "node:path";
-import { nativeImageRasterScale } from "@lotus-yunzai/skia";
+import { nativeImageRasterScale, renderPng } from "@lotus-yunzai/skia";
 import { Canvas, FontLibrary, loadImage, type CanvasGradient, type Image } from "skia-canvas";
 import { loadStarRailChallengePortraits, type ChallengePortraitOptions } from "./challenge-portraits.ts";
 import { starRailChallengeThemeDirectory } from "./challenge-theme.ts";
@@ -115,7 +115,7 @@ export { starRailChallengeThemeDirectory } from "./challenge-theme.ts";
  * @param {import("./challenge-portraits.ts").ChallengePortraitOptions} [portraitOptions]
  * @param {number} [inlineImageByteLimit]
  */
-export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSignal, checkNapCat?: () => Promise<boolean>, portraitOptions?: ChallengePortraitOptions, inlineImageByteLimit?: number) {
+export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSignal, checkNapCat?: () => Promise<boolean>, portraitOptions?: ChallengePortraitOptions, inlineImageByteLimit?: number, mode: Parameters<typeof renderPng>[3] = "auto") {
   const theme = starRailChallengeThemeDirectory()
   if (!fontsLoaded) {
     for (const [family, path] of [
@@ -132,17 +132,9 @@ export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSign
     }
     fontsLoaded = true
   }
-  const canvas = new Canvas(760, 10, { gpu: true })
-  canvas.gpu = true
-  function checkGpu(target = canvas) {
-    const engine = target.engine
-    if (engine.renderer !== "GPU" || !engine.device || /llvmpipe|lavapipe|swiftshader|software/iu.test(engine.device)) {
-      throw new Error($t("challenge-card.text_40566f68ec"))
-    }
-    return engine
-  }
-  const ctx = canvas.getContext("2d")
-  checkGpu()
+  const metrics = new Canvas(760, 10)
+  metrics.gpu = false
+  let ctx = metrics.getContext("2d")
   const family = '"AbyssText", MiSans, "Noto Sans CJK SC", sans-serif'
   function text(value: unknown, x: number, y: number, size = 18, color = WHITE, width = 650, align: "left" | "center" | "right" = "left", number = false) {
     const label = String(value ?? "")
@@ -192,9 +184,6 @@ export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSign
   // NapCat rejected a 3040×30680 fourfold three-period history card.
   if (scale === 4 && Math.round(height * scale) >= 30_680 && await checkNapCat?.()) scale = 2
   signal.throwIfAborted()
-  canvas.width = Math.round(760 * scale)
-  canvas.height = Math.round(height * scale)
-  ctx.scale(scale, scale); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"
   const bgPath = join(theme, "floor12.png")
   const starPath = join(theme, "star.png")
   const nodes = sections.flatMap(section => section.nodes)
@@ -222,93 +211,96 @@ export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSign
     else text("★", x, y, size - 1, GOLD, size, "center")
     ctx.restore()
   }
-  rect(0, 0, 760, height, "#1d2a4a")
-  ctx.strokeStyle = "rgba(211,188,141,0.65)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(12, 12, 736, height - 24, 14); ctx.stroke()
-  ctx.strokeStyle = "rgba(255,255,255,0.13)"; ctx.beginPath(); ctx.roundRect(18, 18, 724, height - 36, 10); ctx.stroke()
-  let offset = 0
-  for (const layout of layouts) {
-    const { section, headerHeight } = layout
-    ctx.save(); ctx.translate(0, offset)
-    if (bg) ctx.drawImage(bg, 20, 0, 720, 720 * bg.height / bg.width)
-    const shade = ctx.createLinearGradient(0, 0, 0, 450)
-    shade.addColorStop(0, "rgba(10,19,39,0.20)"); shade.addColorStop(1, "rgba(10,19,39,0)")
-    rect(20, 0, 720, 450, shade)
-    text($t("challenge-card.text_8cfc959b53"), 44, 39, 18, GOLD)
-    text(section.simple ? $t("challenge-card.text_ac7beb46f7") : $t("challenge-card.text_861536167e"), 430, 40, 16, MUTED, 284, "right")
-    text(section.label, 44, 83, 44)
-    starAt(536, 84, 40); text(hasValue(section.stars) ? section.stars : $t("challenge-card.text_b336a174cd"), 583, 86, 42, GOLD, 65, "center", true)
-    text($t("challenge-card.text_1178be2f21"), 651, 100, 17, MUTED, 68)
-    text(`UID ${data.uid || $t("challenge-card.text_e026c6693d")}`, 46, 144, 22, WHITE, 340, "left", true)
-    text(section.periodLabel, 540, 146, 19, GOLD, 174, "right")
-    if (Number(section.extraStars) > 0) text($t("challenge-card.text_6a973cfe36", { "extraStars": section.extraStars }), 540, 169, 13, GOLD, 174, "right")
-    line(44, 185, 672); text(section.period || $t("challenge-card.text_2eb61f6740"), 44, 200, 18, MUTED, 672)
-    rect(44, 242, 672, 80, "rgba(9,17,34,0.40)", 10)
-    section.metrics.forEach(([label, value], i) => {
-      const x = 44 + i * 168
-      text(label, x, 255, 16, MUTED, 168, "center"); text(value, x + 8, 281, 23, WHITE, 152, "center", true)
-      if (i) { ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.beginPath(); ctx.moveTo(x, 257); ctx.lineTo(x, 307); ctx.stroke() }
-    })
-    layout.titleLines.forEach((value, i) => text(value, 44, 346 + i * 33, 26, GOLD, hasValue(section.floorStars) ? 500 : 672))
-    if (hasValue(section.floorStars)) for (let i = 0; i < section.floorMaxStars!; i++) starAt(716 - section.floorMaxStars! * 35 + i * 35, 346, 29, i < Number(section.floorStars))
-    line(44, headerHeight - 13, 672)
-    let y = headerHeight
-    for (const item of layout.nodes) {
-      const { node, height: nodeHeight, teamTop } = item
-      rect(44, y, 672, nodeHeight, "rgba(10,18,35,0.32)", 10); rect(44, y, 3, 37, GOLD, 2)
-      text(item.label, 62, y + 10, 22, GOLD, 636)
-      if (node.title) {
-        const enemy = images.get(node.icon!)
-        if (enemy) ctx.drawImage(enemy, 62, y + 44, 80, 80)
-        item.titleLines.forEach((value, i) => text(value, node.icon ? 158 : 62, y + 46 + i * 29, 22, WHITE, node.icon ? 526 : 636))
-      }
-      item.metaLines.forEach((value, i) => text(value, 62, y + teamTop - 12 - (item.metaLines.length - i) * 23, 16, MUTED, 636))
-      for (const [i, avatar] of (node.avatars || []).entries()) {
-        const x = 62 + (i % 4) * 159, top = y + teamTop + Math.floor(i / 4) * 195
-        ctx.save(); ctx.beginPath(); ctx.roundRect(x, top, 141, 157, 5); ctx.clip()
-        const rarity = ctx.createLinearGradient(x, top, x, top + 134)
-        rarity.addColorStop(0, Number(avatar.rarity) >= 5 ? "#776058" : "#51456d"); rarity.addColorStop(1, Number(avatar.rarity) >= 5 ? "#c2996a" : "#9b81b3")
-        rect(x, top, 141, 134, rarity)
-        const portrait = portraits.get(avatar)
-        if (portrait) {
-          const ratio = Math.max(141 / portrait.width, 134 / portrait.height), sw = 141 / ratio, sh = 134 / ratio
-          ctx.drawImage(portrait, (portrait.width - sw) / 2, 0, sw, sh, x, top, 141, 134)
-        } else {
-          ctx.fillStyle = "rgba(25,27,43,0.40)"
-          ctx.beginPath()
-          ctx.arc(x + 70.5, top + 54, 21, 0, Math.PI * 2)
-          ctx.moveTo(x + 108.5, top + 117)
-          ctx.ellipse(x + 70.5, top + 117, 38, 35, 0, 0, Math.PI * 2)
-          ctx.fill()
-        }
-        rect(x, top + 133, 141, 24, "#e9e5dc"); text(hasValue(avatar.level) ? `Lv.${avatar.level}` : $t("challenge-card.text_5a16e3ffc8"), x, top + 138, 16, "#25252c", 141, "center", true)
-        if (hasValue(avatar.rank)) {
-          const rank = Number(avatar.rank)
-          rect(x + 84, top, 57, 27, rank >= 5 ? "#af533f" : rank >= 3 ? "#3d8d6c" : rank > 0 ? "#477fa9" : "rgba(10,18,35,0.68)", 2)
-          text($t("challenge-card.text_c0985f1db5", { "rank": avatar.rank }), x + 84, top + 5, 16, WHITE, 57, "center", true)
-        }
-        ctx.restore(); text(avatar.name || $t("challenge-card.text_89a31344ea"), x, top + 164, 17, WHITE, 141, "center")
-      }
-      if (!node.avatars?.length) text($t("challenge-card.text_82b8ea560a"), 62, y + teamTop + 54, 20, MUTED, 636, "center")
-      item.buffLines.forEach((value, i) => text(value, 62, y + teamTop + item.rows * 195 + 12 + i * 25, 17, MUTED, 624))
-      y += nodeHeight + 14
-    }
-    if (!layout.nodes.length) text($t("challenge-card.text_b9dce57bba"), 44, y + 44, 23, MUTED, 672, "center")
-    ctx.restore(); offset += layout.height
-  }
-  for (const [x, y, direction] of [[26, 26, 1], [734, 26, -1], [26, height - 26, 1], [734, height - 26, -1]] as const) line(x, y, direction * 22, GOLD)
-  line(44, offset + 6, 672); text($t("challenge-card.text_8b60fabcb0"), 44, offset + 27, 16, "#fff", 672, "center")
-  const png = await canvas.toBuffer("png", { filters: "auto" })
-  signal.throwIfAborted()
-  const engine = checkGpu()
-  if (inlineImageByteLimit === undefined || png.byteLength <= inlineImageByteLimit) return { png, engine }
-  if (scale === 4) {
-    const reduced = new Canvas(760 * 2, Math.round(height * 2), { gpu: true })
-    reduced.gpu = true
-    checkGpu(reduced)
-    reduced.getContext("2d").drawCanvas(canvas, 0, 0, reduced.width, reduced.height)
-    const image = await reduced.toBuffer("png", { filters: "auto" })
+  const paint = async (factor: number) => renderPng(Math.round(760 * factor), Math.round(height * factor), target => {
     signal.throwIfAborted()
-    if (image.byteLength <= inlineImageByteLimit) return { png: image, engine: checkGpu(reduced) }
+    ctx = target
+    ctx.scale(factor, factor)
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = "high"
+    rect(0, 0, 760, height, "#1d2a4a")
+    ctx.strokeStyle = "rgba(211,188,141,0.65)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(12, 12, 736, height - 24, 14); ctx.stroke()
+    ctx.strokeStyle = "rgba(255,255,255,0.13)"; ctx.beginPath(); ctx.roundRect(18, 18, 724, height - 36, 10); ctx.stroke()
+    let offset = 0
+    for (const layout of layouts) {
+      const { section, headerHeight } = layout
+      ctx.save(); ctx.translate(0, offset)
+      if (bg) ctx.drawImage(bg, 20, 0, 720, 720 * bg.height / bg.width)
+      const shade = ctx.createLinearGradient(0, 0, 0, 450)
+      shade.addColorStop(0, "rgba(10,19,39,0.20)"); shade.addColorStop(1, "rgba(10,19,39,0)")
+      rect(20, 0, 720, 450, shade)
+      text($t("challenge-card.text_8cfc959b53"), 44, 39, 18, GOLD)
+      text(section.simple ? $t("challenge-card.text_ac7beb46f7") : $t("challenge-card.text_861536167e"), 430, 40, 16, MUTED, 284, "right")
+      text(section.label, 44, 83, 44)
+      starAt(536, 84, 40); text(hasValue(section.stars) ? section.stars : $t("challenge-card.text_b336a174cd"), 583, 86, 42, GOLD, 65, "center", true)
+      text($t("challenge-card.text_1178be2f21"), 651, 100, 17, MUTED, 68)
+      text(`UID ${data.uid || $t("challenge-card.text_e026c6693d")}`, 46, 144, 22, WHITE, 340, "left", true)
+      text(section.periodLabel, 540, 146, 19, GOLD, 174, "right")
+      if (Number(section.extraStars) > 0) text($t("challenge-card.text_6a973cfe36", { "extraStars": section.extraStars }), 540, 169, 13, GOLD, 174, "right")
+      line(44, 185, 672); text(section.period || $t("challenge-card.text_2eb61f6740"), 44, 200, 18, MUTED, 672)
+      rect(44, 242, 672, 80, "rgba(9,17,34,0.40)", 10)
+      section.metrics.forEach(([label, value], i) => {
+        const x = 44 + i * 168
+        text(label, x, 255, 16, MUTED, 168, "center"); text(value, x + 8, 281, 23, WHITE, 152, "center", true)
+        if (i) { ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.beginPath(); ctx.moveTo(x, 257); ctx.lineTo(x, 307); ctx.stroke() }
+      })
+      layout.titleLines.forEach((value, i) => text(value, 44, 346 + i * 33, 26, GOLD, hasValue(section.floorStars) ? 500 : 672))
+      if (hasValue(section.floorStars)) for (let i = 0; i < section.floorMaxStars!; i++) starAt(716 - section.floorMaxStars! * 35 + i * 35, 346, 29, i < Number(section.floorStars))
+      line(44, headerHeight - 13, 672)
+      let y = headerHeight
+      for (const item of layout.nodes) {
+        const { node, height: nodeHeight, teamTop } = item
+        rect(44, y, 672, nodeHeight, "rgba(10,18,35,0.32)", 10); rect(44, y, 3, 37, GOLD, 2)
+        text(item.label, 62, y + 10, 22, GOLD, 636)
+        if (node.title) {
+          const enemy = images.get(node.icon!)
+          if (enemy) ctx.drawImage(enemy, 62, y + 44, 80, 80)
+          item.titleLines.forEach((value, i) => text(value, node.icon ? 158 : 62, y + 46 + i * 29, 22, WHITE, node.icon ? 526 : 636))
+        }
+        item.metaLines.forEach((value, i) => text(value, 62, y + teamTop - 12 - (item.metaLines.length - i) * 23, 16, MUTED, 636))
+        for (const [i, avatar] of (node.avatars || []).entries()) {
+          const x = 62 + (i % 4) * 159, top = y + teamTop + Math.floor(i / 4) * 195
+          ctx.save(); ctx.beginPath(); ctx.roundRect(x, top, 141, 157, 5); ctx.clip()
+          const rarity = ctx.createLinearGradient(x, top, x, top + 134)
+          rarity.addColorStop(0, Number(avatar.rarity) >= 5 ? "#776058" : "#51456d"); rarity.addColorStop(1, Number(avatar.rarity) >= 5 ? "#c2996a" : "#9b81b3")
+          rect(x, top, 141, 134, rarity)
+          const portrait = portraits.get(avatar)
+          if (portrait) {
+            const ratio = Math.max(141 / portrait.width, 134 / portrait.height), sw = 141 / ratio, sh = 134 / ratio
+            ctx.drawImage(portrait, (portrait.width - sw) / 2, 0, sw, sh, x, top, 141, 134)
+          } else {
+            ctx.fillStyle = "rgba(25,27,43,0.40)"
+            ctx.beginPath()
+            ctx.arc(x + 70.5, top + 54, 21, 0, Math.PI * 2)
+            ctx.moveTo(x + 108.5, top + 117)
+            ctx.ellipse(x + 70.5, top + 117, 38, 35, 0, 0, Math.PI * 2)
+            ctx.fill()
+          }
+          rect(x, top + 133, 141, 24, "#e9e5dc"); text(hasValue(avatar.level) ? `Lv.${avatar.level}` : $t("challenge-card.text_5a16e3ffc8"), x, top + 138, 16, "#25252c", 141, "center", true)
+          if (hasValue(avatar.rank)) {
+            const rank = Number(avatar.rank)
+            rect(x + 84, top, 57, 27, rank >= 5 ? "#af533f" : rank >= 3 ? "#3d8d6c" : rank > 0 ? "#477fa9" : "rgba(10,18,35,0.68)", 2)
+            text($t("challenge-card.text_c0985f1db5", { "rank": avatar.rank }), x + 84, top + 5, 16, WHITE, 57, "center", true)
+          }
+          ctx.restore(); text(avatar.name || $t("challenge-card.text_89a31344ea"), x, top + 164, 17, WHITE, 141, "center")
+        }
+        if (!node.avatars?.length) text($t("challenge-card.text_82b8ea560a"), 62, y + teamTop + 54, 20, MUTED, 636, "center")
+        item.buffLines.forEach((value, i) => text(value, 62, y + teamTop + item.rows * 195 + 12 + i * 25, 17, MUTED, 624))
+        y += nodeHeight + 14
+      }
+      if (!layout.nodes.length) text($t("challenge-card.text_b9dce57bba"), 44, y + 44, 23, MUTED, 672, "center")
+      ctx.restore(); offset += layout.height
+    }
+    for (const [x, y, direction] of [[26, 26, 1], [734, 26, -1], [26, height - 26, 1], [734, height - 26, -1]] as const) line(x, y, direction * 22, GOLD)
+    line(44, offset + 6, 672); text($t("challenge-card.text_8b60fabcb0"), 44, offset + 27, 16, "#fff", 672, "center")
+    signal.throwIfAborted()
+  }, mode, { renderScale: factor, footer: false })
+  const rendered = await paint(scale)
+  signal.throwIfAborted()
+  if (inlineImageByteLimit === undefined || rendered.png.byteLength <= inlineImageByteLimit) return rendered
+  if (scale === 4) {
+    const reduced = await paint(2)
+    signal.throwIfAborted()
+    if (reduced.png.byteLength <= inlineImageByteLimit) return reduced
   }
   throw new Error($t("challenge-card.text_93f9437557"))
 }

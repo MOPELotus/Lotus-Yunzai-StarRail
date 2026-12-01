@@ -196,5 +196,5 @@ export async function renderStarRailPersonalDamage(damage: StarRailPersonalDamag
     box(buffTop, 45 + buffLines.length * 25, $t("panel-damage-card.text_524ac5f976"));
     buffLines.forEach((buff, i) => text(buff, 42, buffTop + 58 + i * 25, 17));
     text($t("panel-damage-card.text_00dfd4ad2c"), width / 2, height - 12, 13, "#fff", "center");
-  }, { mode: "gpu", inlineImageByteLimit });
+  }, { mode: "auto", inlineImageByteLimit });
 }
