@@ -1,3 +1,4 @@
+import { starRailArkProfile } from "./ark-profile.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -547,7 +548,7 @@ export async function makePanelDetailCard(
   const allAttr = Array.from({ length: 9 }, (_entry, index) => score?.allAttr[index]);
   const source = avatar.legacy && Object.hasOwn(legacySources, avatar.legacy.source) ? legacySources[avatar.legacy.source] : undefined;
   return preparedModel(theme, "profile-detail", {
-    arkCharacterId: Number(avatar.id), mode: "profile", element, uid: snapshot.uid, charWeapon: path, hsr_paths: path,
+    arkProfile: starRailArkProfile({ ...avatar, skills: avatar.skills.map(skill => ({ ...skill, original: talent[skill.key]?.original ?? skill.original })) }, theme.relicValues), arkCharacterId: Number(avatar.id), mode: "profile", element, uid: snapshot.uid, charWeapon: path, hsr_paths: path,
     bodyClass: [theme.defaultStyle ? "original-theme" : "", `char-${name}`].filter(Boolean).join(" "),
     scale: 1.6, viewport: { width: 600, height: 900 }, damageRows, damageAuthor: damage?.createdBy,
     trialTitleMode: previewDamage?.trialTitleMode, original,

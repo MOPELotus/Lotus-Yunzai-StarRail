@@ -1,4 +1,4 @@
-import { readPublicArkPanelStats, drawArkPanelStats, arkPanelHeight, type ArkPanelStats } from "../../packages/skia/ark-panel.ts";
+import { readPublicArkPanelStats, readLocalArkPanelPosition, drawArkPanelStats, arkPanelHeight, type ArkPanelStats } from "../../packages/skia/ark-panel.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -69,7 +69,8 @@ function wrapDescription(ctx: Context, description: NonNullable<Model["data"]["w
 }
 
 export async function renderStarRailPanelDetail(model: Model, theme: string, mode: "auto" | "gpu" = "auto", inlineImageByteLimit?: number, arkOverride?: ArkPanelStats | false) {
-  const ark = arkOverride === false ? undefined : arkOverride ?? await readPublicArkPanelStats("sr", model.arkCharacterId);
+  let ark = arkOverride === false ? undefined : arkOverride ?? await readPublicArkPanelStats("sr", model.arkCharacterId);
+  if (ark && arkOverride === undefined && model.arkProfile) ark = await readLocalArkPanelPosition(ark, "sr", model.arkCharacterId, model.arkProfile);
   const art = await loadArt(model, theme);
   const font = typography(theme);
   const measure = new Canvas(1, 1).getContext("2d");
