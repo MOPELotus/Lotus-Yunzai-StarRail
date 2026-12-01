@@ -1,3 +1,4 @@
+import { readPublicArkPanelStats, drawArkPanelStats, arkPanelHeight, type ArkPanelStats } from "../../packages/skia/ark-panel.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -67,7 +68,8 @@ function wrapDescription(ctx: Context, description: NonNullable<Model["data"]["w
   return lines;
 }
 
-export async function renderStarRailPanelDetail(model: Model, theme: string, mode: "auto" | "gpu" = "auto", inlineImageByteLimit?: number) {
+export async function renderStarRailPanelDetail(model: Model, theme: string, mode: "auto" | "gpu" = "auto", inlineImageByteLimit?: number, arkOverride?: ArkPanelStats | false) {
+  const ark = arkOverride === false ? undefined : arkOverride ?? await readPublicArkPanelStats("sr", model.arkCharacterId);
   const art = await loadArt(model, theme);
   const font = typography(theme);
   const measure = new Canvas(1, 1).getContext("2d");
@@ -86,7 +88,8 @@ export async function renderStarRailPanelDetail(model: Model, theme: string, mod
   measure.font = `15px ${font.body}`;
   const titles = layoutTrialDamageTitles(rows, damageRowHeight, model.trialTitleMode, line => measure.measureText(line).width <= 201);
   const damageHeight = damageRows.length ? 75 + titles.height : 0;
-  const height = Math.ceil(damageY + damageHeight + 37);
+  const arkY = damageY + damageHeight + 10;
+  const height = Math.ceil(damageY + damageHeight + 37 + (ark ? arkPanelHeight + 10 : 0));
 
   return renderStarRailCard(width, height, ctx => {
     const text = styles(ctx, font);
@@ -335,6 +338,7 @@ export async function renderStarRailPanelDetail(model: Model, theme: string, mod
       if (model.damageAuthor) text($t("panel-detail-skia.text_b1cf75c193", { "damageAuthor": model.damageAuthor }), 573, damageY + damageHeight - 17, 12, tan, "right");
       closeBox(10, damageY, 575, damageHeight);
     }
+    if (ark) drawArkPanelStats(ctx, ark, "sr", 10, arkY, 575);
     text(model.cardBrand, width / 2, height - 18, 14, white, "center");
   }, { mode, inlineImageByteLimit });
 }
