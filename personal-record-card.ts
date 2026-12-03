@@ -63,7 +63,7 @@ export async function renderStarRailPersonalRecord(record: StarRailPersonalRecor
   { portraitOptions, ...options }: StarRailCardOptions & { readonly portraitOptions?: ChallengePortraitOptions } = {}) {
   signal.throwIfAborted();
   if (!fontsRegistered) {
-    FontLibrary.use("LotusStarRailRecord", fontPath);
+    FontLibrary.load("LotusStarRailRecord", [fontPath]);
     fontsRegistered = true;
   }
   const root = portraitOptions?.themeDirectory ?? await readTheme().then(theme => theme.root, () => undefined);

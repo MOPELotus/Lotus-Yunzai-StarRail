@@ -152,7 +152,7 @@ export async function renderStarRailRogue(card: RogueCard, signal: AbortSignal, 
     if (raster) artworks.set(key, raster);
   }).concat(radar ? paths.map(async ([name]) => { pathImages.set(name, await readImage(`${name}.webp`)); }) : []));
   signal.throwIfAborted();
-  FontLibrary.use("LotusStarRailRogue", [fileURLToPath(new URL("SR.ttf", original))]);
+  FontLibrary.load("LotusStarRailRogue", [fileURLToPath(new URL("SR.ttf", original))]);
   const font = { body: '"LotusStarRailRogue", "Noto Sans CJK SC", sans-serif', title: '"LotusStarRailRogue", "Noto Sans CJK SC", sans-serif' };
   const standard = nativeImageRasterScale() === 4;
   function draw(ctx: Context) {

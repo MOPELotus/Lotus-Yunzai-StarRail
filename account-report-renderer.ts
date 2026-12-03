@@ -230,7 +230,7 @@ let statisticsFont = false;
 
 export async function renderStarRailMonthlyStatistics(model: StarRailMonthlyStatistics, options: StarRailCardOptions = {}) {
   if (!statisticsFont) {
-    FontLibrary.use(statisticsNumbers, fileURLToPath(new URL("statistics/tttgbnumber.ttf", theme)));
+    FontLibrary.load(statisticsNumbers, [fileURLToPath(new URL("statistics/tttgbnumber.ttf", theme))]);
     statisticsFont = true;
   }
   const [logo, banner] = await Promise.all([image("statistics/logo.png"), image("statistics/header.webp")]);

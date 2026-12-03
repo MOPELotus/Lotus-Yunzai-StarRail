@@ -124,7 +124,7 @@ export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSign
     ] as const) {
       if (await Bun.file(path).exists()) {
         try {
-          FontLibrary.use(family, [path])
+          FontLibrary.load(family, [path])
         } catch {
           // Missing or invalid local font leaves system font fallback available.
         }
