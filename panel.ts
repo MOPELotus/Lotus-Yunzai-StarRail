@@ -1,3 +1,4 @@
+import { createStarRailCurrentFormCache, starRailFormPair, chooseStarRailForm } from "./panel-current-form.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -107,6 +108,7 @@ export function createStarRailPanel(
     async set(key, value, seconds) { return globalThis.redis?.set(key, value, { EX: seconds }); },
   } });
   const refreshing = new Set<string>();
+  const currentForm = createStarRailCurrentFormCache();
 
   async function queryExtremePanel(name: string, inlineImageByteLimit?: number, builtInPortraitOnly = false) {
     if (signal.aborted) return;
@@ -406,7 +408,10 @@ export function createStarRailPanel(
       let publicFallback = Boolean(canUsePublicFallback && !snapshot?.avatars.length && (type === "list" || type === "reload"));
       if (canUsePublicFallback && namedPanel) {
         preloadedTheme = await readTheme();
-        publicFallback = !findPanelAvatar(snapshot?.avatars ?? [], name, preloadedTheme) && Boolean(await resolveStarRailCharacter(name));
+        const requested = await resolveStarRailCharacter(name.replace(/(?:普通|原版)$/u, "").trim());
+        const pair = requested && starRailFormPair(String(requested.id));
+        const hasForm = pair && snapshot?.avatars.some(row => row.id === pair.base || row.id === pair.enhanced);
+        publicFallback = !hasForm && !findPanelAvatar(snapshot?.avatars ?? [], name, preloadedTheme) && Boolean(requested);
       }
       if (type === "showcase" || publicFallback) {
         if (publicFallback) fallbackSession = context?.message_type === "group" ? context.groupActivitySignal : context?.privateCredentialSignal;
@@ -540,12 +545,40 @@ export function createStarRailPanel(
         return [title, ...model.artis.map(({ avatar, name, mark, markClass }) => $t("panel.text_6c1dc5edcf", { "avatar": avatar, "name": name, "mark": mark, "markClass": markClass }))].join("\n");
       }
       let selected: PanelAvatar | undefined;
+      async function selectCurrentAvatar(request: string) {
+        const explicitBase = /(?:普通|原版)$/u.test(request);
+        const lookupName = explicitBase ? request.replace(/(?:普通|原版)$/u, "").trim() : request;
+        const character = await resolveStarRailCharacter(lookupName);
+        const characterId = character && String(character.id);
+        const pair = characterId && starRailFormPair(characterId);
+        if (!pair) return findPanelAvatar(snapshot!.avatars, request, theme);
+        if (explicitBase) return snapshot!.avatars.find(row => row.id === pair.base);
+        if (characterId === pair.enhanced || /pro$/iu.test(request) || /^\d+$/u.test(request)) {
+          return snapshot!.avatars.find(row => row.id === characterId);
+        }
+        let state: string | undefined;
+        const formAccount = account instanceof ProfileError ? undefined : account;
+        if (formAccount) {
+          const active = AbortSignal.any([signal, AbortSignal.timeout(5_000)]);
+          try {
+            state = await currentForm(JSON.stringify([qq, profileId, uid, role.region, role.gameBiz, formAccount.revision]), pair.base,
+              async () => {
+                await verify();
+                const result = await client.fetchStarRailPanel(formAccount, { signal: active });
+                await verify(result.revision);
+                return result.avatars;
+              });
+          } catch { await verify(); }
+        }
+        await verify();
+        return chooseStarRailForm(snapshot!.avatars, pair.base, state);
+      }
       const skillPreview = "equipment" in command && "skillLevels" in command.equipment;
       let equipmentLabel: string | undefined;
       let previewDamage: (ReturnType<typeof readStarRailPersonalDamage> & { damage?: StarRailPersonalDamage }) | undefined;
       const archiveSuffix = profileId === 1 ? "" : ` ${profileId}`;
       if (type === "damage" || type === "detail" || type === "relics") {
-        selected = findPanelAvatar(snapshot.avatars, name, theme);
+        selected = await selectCurrentAvatar(name);
         await verify();
         if (!selected) return $t("panel.text_a886dd92b0", { "name": name, "archiveSuffix": archiveSuffix });
         if (type === "damage" && !hasPersonalDamage(selected.id)) {
