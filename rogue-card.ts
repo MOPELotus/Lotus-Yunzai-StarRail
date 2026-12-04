@@ -182,7 +182,7 @@ export async function renderStarRailRogue(card: RogueCard, signal: AbortSignal, 
   const pngAt = (density: number) => renderPng(width * density, height * density, ctx => {
     ctx.scale(density, density);
     draw(ctx);
-  }, mode, { allowHalfScale: standard && density === 4 });
+  }, mode, { brandGame: "崩坏：星穹铁道", renderScale: density, allowHalfScale: standard && density === 4 });
   const full = await pngAt(4);
   if (full.png.byteLength <= inlineImageByteLimit) return full;
   if (standard && !full.reducedScaleReason) {

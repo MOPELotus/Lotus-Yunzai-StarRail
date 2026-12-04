@@ -236,7 +236,7 @@ export async function renderStarRailMonthlyStatistics(model: StarRailMonthlyStat
   const [logo, banner] = await Promise.all([image("statistics/logo.png"), image("statistics/header.webp")]);
   const contentWidth = 530, scale = 1.3;
   const pieHeight = Math.max(305, 52 + model.sources.length * 28);
-  const height = 676 + pieHeight;
+  const height = 698 + pieHeight;
   const monthName = (key: string) => $t("account-report-renderer.text_fa4962f757", { "value1": Number(key.slice(4)) });
   const cards = [
     [model.hcoin >= 10_000 ? `${(model.hcoin / 10_000).toFixed(2)}w` : String(model.hcoin), $t("account-report-renderer.text_d747cbab7c")],
@@ -342,7 +342,9 @@ export async function renderStarRailMonthlyStatistics(model: StarRailMonthlyStat
     }
     label(ctx, $t("account-report-renderer.text_e8dc871a7f"), cx, cy - 10, 14, { align: "center" });
     number(String(sum), cx, cy + 14, 34, "#263444");
-    label(ctx, $t("account-report-renderer.text_65925a7049", { "length": model.months.length, "value2": model.period.last - model.period.first + 1 }),
+    label(ctx, $t("account-report-renderer.archive-summary", { length: model.months.length, value2: model.period.last - model.period.first + 1 }),
+      contentWidth / 2, height - 41, 13, { color: "#1e1f20", align: "center" });
+    label(ctx, $t("account-report-renderer.text_65925a7049"),
       contentWidth / 2, height - 18, 13, { color: "#fff", align: "center", footer: true });
   }, options);
 }

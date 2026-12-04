@@ -303,7 +303,7 @@ export async function renderGridFight(model: GridFightCard, fontTheme: string, s
     }
     if (!detail && model.historyCount > 0) text($t("grid-fight-card.text_80d669cefe", { "historyCount": model.historyCount }), width / 2, footer + 9, 14, muted, "center");
     text($t("grid-fight-card.text_f95d39d5df"), width / 2, footer + 37, 17, "#fff", "center");
-  }, mode);
+  }, mode, { brandGame: "崩坏：星穹铁道", renderScale: density });
   if (nativeImageRasterScale() === 1) return render(4);
   const tooTall = grouped && height * 4 >= 30_680 && await checkNapCat?.();
   if (!tooTall) {

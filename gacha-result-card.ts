@@ -33,12 +33,12 @@ export function renderStarRailGachaResult({ log, pools }: GachaCardResult, optio
   const visiblePools = pools;
   const contents = visiblePools.length ? visiblePools.map(({ name, total, added, totalDraws, pity }) =>
     $t("gacha-result-card.text_baee777c76", { "name": name, "total": total, "added": added, "totalDraws": totalDraws, "pity": pity })) : [$t("gacha-result-card.text_d9233de22e")];
-  return renderStatusCard(title, lead, contents, new Date(log.updatedAt), options);
+  return renderStatusCard(title, lead, contents, new Date(log.updatedAt), { ...options, brandGame: "崩坏：星穹铁道" });
 }
 
 export function renderStarRailGachaFailure(
   { qq, profileId, reason = "request-failed", at = new Date() }: GachaCardFailure, options: StatusCardOptions = {},
 ) {
   const lead = $t("gacha-result-card.text_7a351db5c1", { "qq": qq, "profileId": profileId, "value3": failureMessages[reason] });
-  return renderStatusCard(title, lead, [], at, options);
+  return renderStatusCard(title, lead, [], at, { ...options, brandGame: "崩坏：星穹铁道" });
 }

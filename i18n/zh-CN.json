@@ -884,7 +884,10 @@
       "description": "群聊星铁遗器与伤害排行查询及档案登记逻辑",
       "source": "plugins/starrail/group-relic-rank.ts"
     },
-    "hoyolab-gacha-sync": {"description": "校验海外authkey版本与sign_type，明确星铁自动授权拒绝时的官方链接录入提示", "source": "hoyolab-gacha-sync.ts"}
+    "hoyolab-gacha-sync": {
+      "description": "校验海外authkey版本与sign_type，明确星铁自动授权拒绝时的官方链接录入提示",
+      "source": "hoyolab-gacha-sync.ts"
+    }
   },
   "messages": {
     "account-report-renderer.text_03d531c062": "本月星琼收入",
@@ -900,7 +903,7 @@
     "account-report-renderer.text_530453ec9b": "总抽数",
     "account-report-renderer.text_5696c221b2": "{value1}星琼",
     "account-report-renderer.text_56e3db2f46": "详细统计",
-    "account-report-renderer.text_65925a7049": "已归档 {length}/{value2} 个月 · Lotus-Yunzai",
+    "account-report-renderer.text_65925a7049": "Lotus-Yunzai · 崩坏：星穹铁道",
     "account-report-renderer.text_783c14ed00": " {level}级",
     "account-report-renderer.text_7d80867c35": "{month} | 开拓日历",
     "account-report-renderer.text_818fb038c8": "继续努力，星辰大海在等着你呢！",
@@ -946,7 +949,7 @@
     "challenge-card.text_82b8ea560a": "暂无队伍数据",
     "challenge-card.text_861536167e": "挑战战绩",
     "challenge-card.text_89a31344ea": "角色资料未记录",
-    "challenge-card.text_8b60fabcb0": "Lotus-Yunzai · 米游社",
+    "challenge-card.text_8b60fabcb0": "Lotus-Yunzai · 崩坏：星穹铁道",
     "challenge-card.text_8cfc959b53": "崩坏：星穹铁道",
     "challenge-card.text_8dae72d970": "末日幻影",
     "challenge-card.text_93f9437557": "星铁挑战卡超过当前会话的图片大小上限。",
@@ -1323,7 +1326,7 @@
     "grid-fight-card.text_c47b54e84e": "角色",
     "grid-fight-card.text_d55cc07694": "投资环境",
     "grid-fight-card.text_ec048875c7": "阵容价值",
-    "grid-fight-card.text_f95d39d5df": "Lotus-Yunzai · 米游社战绩",
+    "grid-fight-card.text_f95d39d5df": "Lotus-Yunzai · 崩坏：星穹铁道",
     "grid-fight-card.text_f97de1b381": "后台",
     "grid-fight-card.text_fca5cfacde": "暂无通关战绩",
     "grid-fight-command.text_438eaecfb7": "货币战争只查询本人已登录档案，请在 QQ 会话直接发送指令。",
@@ -3243,7 +3246,7 @@
     "rogue-card.text_85a5719200": "毁灭",
     "rogue-card.text_89ae343575": "巡猎",
     "rogue-card.text_c339909fdd": "星铁宇宙战绩卡超出单张渲染长度。",
-    "rogue-card.text_cd4924c07a": "Lotus-Yunzai  ·  星铁战绩",
+    "rogue-card.text_cd4924c07a": "Lotus-Yunzai · 崩坏：星穹铁道",
     "rogue-card.text_d55d4d5989": "存护",
     "rogue-command.text_1abcb2fd6d": "星铁宇宙战绩暂时无法读取，请稍后重试。",
     "rogue-command.text_1f0e76b2b1": "星铁宇宙战绩的 Cookie 未能续期，请检查当前档案登录状态。",
@@ -3702,15 +3705,15 @@
     "team-owned-panel.text_43d1a6a46a": "缺失技能等级沿用公开配装",
     "team-owned-panel.text_75b3b48fe0": "有遗器词条无法读取",
     "team-owned-panel.text_ddd419d368": "有遗器套装编号无法确认",
-    "group-relic-rank-card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
-    "growth.card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
-    "monthly-card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
-    "panel-card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
-    "panel-damage-card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
-    "personal-record-card.text_3867834e77": "Lotus-Yunzai",
-    "personal-roster-card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
-    "simulation.card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
-    "team-damage-card.text_00dfd4ad2c": "Lotus-Yunzai · StarRail",
+    "group-relic-rank-card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "growth.card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "monthly-card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "panel-card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "panel-damage-card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "personal-record-card.text_3867834e77": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "personal-roster-card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "simulation.card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
+    "team-damage-card.text_00dfd4ad2c": "Lotus-Yunzai · 崩坏：星穹铁道",
     "group-rank.refreshing": "正在读取本群{count}个星铁UID的缓存面板，之后生成排行...",
     "panel-damage-rules.relics.text_19e0b06704": "释放战技时，攻击力提高20%",
     "panel-damage-rules.relics.text_3889fe59c1": "效果抵抗大于等于30%时，暴击伤害提高10%",
@@ -3734,7 +3737,8 @@
     "panel-damage-rules.relics.text_e668507e6f": "装备者能量上限大于等于200点，使装备者造成的伤害提高[dmg]%。",
     "panel-damage-rules.relics.text_b1aa291d7e": "使装备者的暴击伤害提高[cdmg]%",
     "panel-damage-rules.relics.text_73f3f7259a": "进场速度达到145，全队击破特攻提高[stance]%（同套效果不叠加）",
-    "hoyolab-gacha-sync.authkey-rejected": "国际服自动授权暂不可用，请好友私聊先发*抽卡链接，再于2分钟内发游戏内官方跃迁链接，已有记录保留。"
+    "hoyolab-gacha-sync.authkey-rejected": "国际服自动授权暂不可用，请好友私聊先发*抽卡链接，再于2分钟内发游戏内官方跃迁链接，已有记录保留。",
+    "account-report-renderer.archive-summary": "已归档月份：{length}/{value2}"
   },
   "parameters": {
     "account-report-renderer.text_47c5c11c00": {
@@ -3773,10 +3777,6 @@
     "account-report-renderer.text_8fc43c4340": {
       "label": "统计时间范围名称",
       "value2": "年份后缀连接符"
-    },
-    "account-report-renderer.text_65925a7049": {
-      "length": "已归档月份数",
-      "value2": "统计周期总月数"
     },
     "challenge-card.text_039da216ab": {
       "value1": "骑士关卡序号"
@@ -5017,6 +5017,10 @@
     "panel-damage-rules.relics.text_99aa66961f": {},
     "panel-damage-rules.relics.text_e668507e6f": {},
     "panel-damage-rules.relics.text_b1aa291d7e": {},
-    "panel-damage-rules.relics.text_73f3f7259a": {}
+    "panel-damage-rules.relics.text_73f3f7259a": {},
+    "account-report-renderer.archive-summary": {
+      "length": "已归档月份数",
+      "value2": "统计周期总月数"
+    }
   }
 }

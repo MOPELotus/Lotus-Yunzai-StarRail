@@ -137,7 +137,7 @@ export async function renderStarRailRelicList(model: ListModel, theme: string, m
     model.artis.forEach((part, i) => drawPart(ctx, text, assets, part, pictures[i]?.relic, pictures[i]?.side, model.artisKeyTitle, part.charWeight,
       10 + i % 4 * 195, 56 + Math.floor(i / 4) * 200, 185, 190));
     text(model.cardBrand, width / 2, height - 18, 14, white, "center");
-  }, mode, { allowHalfScale: true });
+  }, mode, { brandGame: "崩坏：星穹铁道", renderScale: density, allowHalfScale: true });
 }
 
 const ruleNotes = [
@@ -260,5 +260,5 @@ export async function renderStarRailRelicMark(model: MarkModel, theme: string, m
       y += table.height + 5;
     }
     text(model.cardBrand, width / 2, height - 18, 14, white, "center");
-  }, mode, { allowHalfScale: true });
+  }, mode, { brandGame: "崩坏：星穹铁道", renderScale: density, allowHalfScale: true });
 }

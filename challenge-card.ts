@@ -217,9 +217,10 @@ export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSign
     ctx.scale(factor, factor)
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = "high"
-    rect(0, 0, 760, height, "#1d2a4a")
-    ctx.strokeStyle = "rgba(211,188,141,0.65)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(12, 12, 736, height - 24, 14); ctx.stroke()
-    ctx.strokeStyle = "rgba(255,255,255,0.13)"; ctx.beginPath(); ctx.roundRect(18, 18, 724, height - 36, 10); ctx.stroke()
+    ctx.fillStyle = "#1d2a4a"
+    ctx.fillRect(0, 0, 760, height)
+    ctx.strokeStyle = "rgba(211,188,141,0.65)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(12, 12, 736, height - 64, 14); ctx.stroke()
+    ctx.strokeStyle = "rgba(255,255,255,0.13)"; ctx.beginPath(); ctx.roundRect(18, 18, 724, height - 76, 10); ctx.stroke()
     let offset = 0
     for (const layout of layouts) {
       const { section, headerHeight } = layout
@@ -290,10 +291,10 @@ export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSign
       if (!layout.nodes.length) text($t("challenge-card.text_b9dce57bba"), 44, y + 44, 23, MUTED, 672, "center")
       ctx.restore(); offset += layout.height
     }
-    for (const [x, y, direction] of [[26, 26, 1], [734, 26, -1], [26, height - 26, 1], [734, height - 26, -1]] as const) line(x, y, direction * 22, GOLD)
+    for (const [x, y, direction] of [[26, 26, 1], [734, 26, -1], [26, height - 66, 1], [734, height - 66, -1]] as const) line(x, y, direction * 22, GOLD)
     line(44, offset + 6, 672); text($t("challenge-card.text_8b60fabcb0"), 44, offset + 27, 16, "#fff", 672, "center")
     signal.throwIfAborted()
-  }, mode, { renderScale: factor, footer: false })
+  }, mode, { brandGame: "崩坏：星穹铁道", renderScale: factor })
   const rendered = await paint(scale)
   signal.throwIfAborted()
   if (inlineImageByteLimit === undefined || rendered.png.byteLength <= inlineImageByteLimit) return rendered

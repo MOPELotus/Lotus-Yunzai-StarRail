@@ -139,7 +139,7 @@ async function renderRosterPage(model: StarRailRosterModel, rows: StarRailRoster
     ctx.restore();
     edge(ctx, left, 125, contentW, footerY + 35 - 125, 10);
     text($t("personal-roster-card.text_00dfd4ad2c"), width / 2, height - 18, 14, white, "center");
-  }, mode, { allowHalfScale: true });
+  }, mode, { brandGame: "崩坏：星穹铁道", renderScale: density, allowHalfScale: true });
 }
 
 async function renderTalentPage(model: StarRailRosterModel, rows: StarRailRosterModel["rows"], start: number, theme: string,
@@ -213,7 +213,7 @@ async function renderTalentPage(model: StarRailRosterModel, rows: StarRailRoster
     ctx.restore();
     edge(ctx, tableX, tableY, tableW, footerY - tableY + footerH, 10);
     text($t("personal-roster-card.text_00dfd4ad2c"), width / 2, height - 18, 14, white, "center");
-  }, mode, { allowHalfScale: true });
+  }, mode, { brandGame: "崩坏：星穹铁道", renderScale: density, allowHalfScale: true });
 }
 
 export async function renderStarRailPersonalRoster(model: StarRailRosterModel, theme: string, mode: "auto" | "gpu" = "auto", signal?: AbortSignal) {
