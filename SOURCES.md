@@ -12,3 +12,5 @@
 - **编队引擎**：相关许可见 [team-engine/vendor/LICENSE.HSR_Nous](team-engine/vendor/LICENSE.HSR_Nous)。
 
 详细说明见 [README.md](README.md)。
+
+- [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin/blob/a4a07eadc059ae641b1bfcb940f40741e52f211b/apps/profile/ProfileChange.js) (commit `a4a07eadc059ae641b1bfcb940f40741e52f211b`): 参考其对 Pro 角色专武别名的解析处理，保留 MIT 许可；未采用去除 Pro 显示标识等其他改动。

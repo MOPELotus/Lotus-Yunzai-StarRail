@@ -9,7 +9,9 @@ const coneAliases: Readonly<Record<string, string>> = aliases;
 
 export function readNamedCone(request: string) {
   const name = request.toLowerCase();
-  return Object.hasOwn(coneAliases, name) ? coneAliases[name] : undefined;
+  if (Object.hasOwn(coneAliases, name)) return coneAliases[name];
+  const baseAlias = name.replace(/pro(?=专武$)/u, "");
+  return baseAlias !== name && Object.hasOwn(coneAliases, baseAlias) ? coneAliases[baseAlias] : undefined;
 }
 
 export function changePanelNamedCone(

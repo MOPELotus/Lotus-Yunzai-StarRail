@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import assert from "node:assert/strict";
-import { changePanelNamedCone } from "../panel-cone-preview.ts";
+import { changePanelNamedCone, readNamedCone } from "../panel-cone-preview.ts";
 import { parsePanelCommand, readLegacyPanel } from "../panel-model.ts";
 
 const uid = "100000123";
@@ -38,4 +38,12 @@ test("keeps the archive equipment and applies old level, promotion and rarity de
     error: expect.stringMatching(/缺少能确认/),
   });
   expect(target).toEqual(before);
+});
+
+test("enhanced character signature aliases retain the original cone without dropping the Pro panel form", () => {
+  for (const name of ["希儿Pro专武", "希儿pro专武", "希儿PRO专武"]) expect(readNamedCone(name)).toBe("23001");
+  expect(readNamedCone("刃Pro专武")).toBe("23009");
+  expect(readNamedCone("未知Pro专武")).toBeUndefined();
+  expect(readNamedCone("Pro不可识别光锥")).toBeUndefined();
+  expect(parsePanelCommand("*希儿Pro面板换希儿Pro专武")).toMatchObject({ name: "希儿Pro", equipment: { namedCone: "23001" } });
 });
