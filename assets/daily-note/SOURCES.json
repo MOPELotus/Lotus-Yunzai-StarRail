@@ -1,0 +1,23 @@
+{
+  "upstreamRevision": null,
+  "files": [
+    {
+      "file": "uidbg.png",
+      "sha256": "4c64c9b1aee78def618118ad54a0993fa17dd9801bbb63cbbfac6b6a2f8e424b",
+      "origin": "https://github.com/kissnavel/genshin",
+      "originPath": "resources/StarRail/img/note/uidbg.png"
+    },
+    {
+      "file": "bg.png",
+      "sha256": "932109754878c0513a40bbbab7fef52962c8fb0a4bee753bff4c0860a667764a",
+      "origin": "https://github.com/kissnavel/genshin",
+      "originPath": "resources/StarRail/img/note/bg.png"
+    },
+    {
+      "file": "avatar.png",
+      "sha256": "a3ab095c8434e36ceff07fae1402752bae7b65a282ad423707c8421aea7d5e01",
+      "origin": "https://github.com/kissnavel/genshin",
+      "originPath": "resources/StarRail/img/role/派遣头像.png"
+    }
+  ]
+}
