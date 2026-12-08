@@ -89,3 +89,20 @@ account:
     await rm(directory, { force: true, recursive: true });
   }
 });
+
+test('delegated starrail original reads hashed file bytes only for the actor in the original room and verifies target account',async()=>{
+ const {delegatedPanelOriginal,issueDelegatedPanelOriginal}=await import('../../../lib/delegated-panel-original.ts'),{readStarRailLocalPanelPhoto}=await import('../panel-portrait.ts'),{createHash}=await import('node:crypto');
+ const directory=await mkdtemp(join(tmpdir(),'lotus-sr-delegated-original-')),lifecycle=new AbortController();let account='43';
+ const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVQIW2P8/x8AAwMCAO+a2e8AAAAASUVORK5CYII=','base64'),photo={root:'theme',path:['profile','portrait.png'],sha256:createHash('sha256').update(bytes).digest('hex')}as const;
+ const role={uid:'100000043',region:'prod_gf_cn',gameBiz:'hkrpg_cn',chosen:true,nickname:'Fixture'},source=()=>({qq:'43',profileId:1,game:'sr',revision:'fixture',role,account:{stuid:account,ltuid:account,stokenCookie:'',cookie:`account_id=${account};cookie_token=fixture`},device:{}}as any);
+ const profiles={async savedRole(qq:string){expect(qq).toBe('43');return role},async requestContext(qq:string){expect(qq).toBe('43');return source()}};
+ try{
+  await mkdir(join(directory,'profile'),{recursive:true});await writeFile(join(directory,...photo.path),bytes);const records=new Map<string,string>(),options={root:pathToFileURL(directory+'/'),readPicture:async(p:any)=>readStarRailLocalPanelPhoto(directory,p),storage:{async get(k:string){return records.get(k)},async set(k:string,v:string){records.set(k,v)}}};
+  const originals=createStarRailPanelOriginals(profiles as any,lifecycle.signal,options),token=issueDelegatedPanelOriginal({actor:42,owner:43,bot:99,group:7,chat:'group',adapter:'onebot',signal:lifecycle.signal,current:()=>true})!;
+  const binding=starRailTraceOwner(source(),role)!;await originals.delivered({message_type:'group',self_id:99,user_id:43,group_id:7,isDelegated:true,[delegatedPanelOriginal]:token},11,{...binding,profileId:1},photo);
+  const quote={message_type:'group',self_id:99,user_id:42,group_id:7,groupOriginalSignal:lifecycle.signal,reply_id:11,message:[{type:'reply',id:11}],lookupReply:async()=>({user_id:99,message:[{type:'image' as const,url:'https://fixture.invalid/image'}]})};
+  const reply=await originals.reply(quote);expect(reply).toMatchObject({type:'recallable',message:{type:'image',file:bytes}});
+  for(const patch of [{user_id:43},{group_id:8},{self_id:100},{isDelegated:true}])expect(await originals.reply({...quote,...patch})).toBeUndefined();
+  account='44';expect(await originals.reply(quote)).toBeUndefined();account='43';await writeFile(join(directory,...photo.path),new Uint8Array([0]));expect(await originals.reply(quote)).toBeUndefined();
+ }finally{lifecycle.abort();await rm(directory,{recursive:true,force:true})}
+});

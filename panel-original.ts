@@ -1,3 +1,4 @@
+import { delegatedPanelOriginalGrant, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -10,13 +11,13 @@ import { matchesStarRailTraceOwner, starRailTraceOwner, type StarRailTraceOwner 
 const lifetime = 3600;
 const capacity = 1024;
 const configRoot = new URL("../../", import.meta.url);
-type Context = Partial<Pick<MessageFallbackContext, "self_id" | "user_id" | "group_id" | "isDelegated" |
+type Context = DelegatedPanelOriginalContext & Partial<Pick<MessageFallbackContext, "self_id" | "user_id" | "group_id" | "isDelegated" |
   "reply_id" | "message" | "lookupReply" | "privateCredentialSignal" | "groupOriginalSignal" | "inlineImageByteLimit" | "isBotMaster">> & {
     readonly adapter?: string;
     readonly message_type?: string;
   };
 type Binding = StarRailTraceOwner & { readonly profileId: number };
-type Receipt = { readonly binding: Binding; readonly photo: StarRailPanelPhoto; readonly expiresAt: number };
+type Receipt = { readonly delegatedActor?: number; readonly binding: Binding; readonly photo: StarRailPanelPhoto; readonly expiresAt: number };
 type Storage = { get(key: string): Promise<unknown>; set(key: string, value: string, seconds: number): Promise<unknown> };
 
 export function starRailOriginalCommand(message: string) {
@@ -29,8 +30,10 @@ function positive(value: number | undefined): value is number {
 }
 
 function key(context: Context, id: string | number | undefined) {
-  const { adapter = "onebot", self_id: bot, user_id: user, message_type: chat, group_id: group } = context;
-  if (context.isDelegated || !positive(bot) || !positive(user) || (adapter !== "onebot" && adapter !== "milky") ||
+  const grant = delegatedPanelOriginalGrant(context);
+  const { adapter = "onebot", self_id: bot, message_type: chat, group_id: group } = context;
+  const user = grant?.actor ?? context.user_id;
+  if ((context.isDelegated && !grant) || !positive(bot) || !positive(user) || (adapter !== "onebot" && adapter !== "milky") ||
       (chat !== "group" && chat !== "private")) return;
   const peer = chat === "group" ? group : user;
   const number = typeof id === "string" && /^-?(?:0|[1-9]\d{0,15})$/u.test(id) ? Number(id) : id;
@@ -40,7 +43,7 @@ function key(context: Context, id: string | number | undefined) {
 }
 
 function validReceipt(receipt: Partial<Receipt> | undefined, now: number) {
-  return receipt?.binding && positive(receipt.binding.profileId) && receipt.binding.profileId <= MAX_PROFILE_ID &&
+  return (receipt?.delegatedActor === undefined || positive(receipt.delegatedActor)) && receipt?.binding && positive(receipt.binding.profileId) && receipt.binding.profileId <= MAX_PROFILE_ID &&
     typeof receipt.expiresAt === "number" && receipt.expiresAt > now && receipt.expiresAt <= now + lifetime * 1000 &&
     isStarRailPanelPhoto(receipt.photo);
 }
@@ -79,20 +82,21 @@ export function createStarRailPanelOriginals(profiles: Pick<ReturnType<typeof cr
     async delivered(context: Context, confirmed: number, binding: Binding, photo: StarRailPanelPhoto) {
       const location = key(context, confirmed);
       if (!location || lifecycle.aborted || String(context.user_id) !== binding.qq || !isStarRailPanelPhoto(photo)) return;
-      const receipt = { binding, photo, expiresAt: now() + lifetime * 1000 };
+      const grant = delegatedPanelOriginalGrant(context);
+      const receipt = { ...(grant && { delegatedActor: grant.actor }), binding, photo, expiresAt: now() + lifetime * 1000 };
       remember(location, receipt);
       await storage?.set(location, JSON.stringify(receipt), lifetime).catch(() => undefined);
     },
     async reply(context: Context): Promise<CommandReply | undefined> {
       const session = context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal;
-      if (!session || session.aborted || lifecycle.aborted || !context.lookupReply) return;
+      if (context.isDelegated || !session || session.aborted || lifecycle.aborted || !context.lookupReply) return;
       const active = AbortSignal.any([lifecycle, session]);
       const location = key(context, context.reply_id);
       const references = Array.isArray(context.message) ? context.message.filter(part => part.type === "reply") : [];
       if (!location || references.length !== 1 || String(references[0]?.id) !== String(context.reply_id)) return;
       try {
         const receipt = await receive(location);
-        if (!receipt || active.aborted || receipt.binding.qq !== String(context.user_id)) return;
+        if (!receipt || active.aborted || String(receipt.delegatedActor ?? receipt.binding.qq) !== String(context.user_id)) return;
         const quote = await context.lookupReply();
         if (!quote || quote.user_id !== context.self_id || quote.message.filter(part => part.type === "image").length !== 1) return;
         const config = await readStarRailOriginalSettings(root);
