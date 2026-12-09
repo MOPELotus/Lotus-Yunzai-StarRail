@@ -1,3 +1,4 @@
+import { gachaDiagnosticStage } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -39,7 +40,8 @@ export function createStarRailGachaSync(
           options.signal?.throwIfAborted();
         }
 
-        const result = await history.merge({ qq, profileId }, latest, verifyProfile);
+        gachaDiagnosticStage('archive-write');
+      const result = await history.merge({ qq, profileId }, latest, verifyProfile);
         return { ...result, refreshedCookie: latest.refreshedCookie };
       } finally {
         active.delete(key);

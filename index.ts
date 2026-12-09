@@ -1,3 +1,4 @@
+import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { splitGachaPoolPages } from "../../lib/gacha-pool-pages.ts";
 import { fileURLToPath as panelCacheFilePath } from "node:url";
 import { createGroupPanelCacheRefresh, type PanelCacheRuntime } from "../../lib/group-panel-cache.ts";
@@ -35,7 +36,7 @@ import { buildStarRailRecordDetail } from "./gacha-record-detail.ts";
 import { resolveStarRailRecordPool, starRailRecordDraws } from "./gacha-record-source.ts";
 import { buildStarRailRecordSpecial, renderStarRailRecordSpecial } from "./gacha-record-special.ts";
 import { buildStarRailRecordVersion } from "./gacha-record-version.ts";
-import { renderStarRailGachaFailure, renderStarRailGachaResult, starRailGachaFailureText } from "./gacha-result-card.ts";
+import { renderStarRailGachaResult } from "./gacha-result-card.ts";
 import { readStarRailGachaSchedule, resolveStarRailDetailPool } from "./gacha-schedule.ts";
 import { buildStarRailGachaSpecial, type StarRailGachaSpecialOptions } from "./gacha-special.ts";
 import { renderStarRailGachaSpecial } from "./gacha-special-card.ts";
@@ -357,6 +358,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
     async dispose() { await stopPanelCache?.(); },
     panelRebuild: panel.rebuild,
     async gachaUpdate(qq: string, profileId: number, notify?: () => unknown, _isDelegated?: boolean, workflow?: AbortSignal) {
+      return withGachaDiagnostics({ game: 'sr', qq, profileId, signal: workflow ?? signal }, async () => {
       try {
         const result = await updateGacha(qq, profileId, notify, workflow);
         return result && { uid: result.log.uid };
@@ -364,6 +366,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
         if (error instanceof StarRailGachaUpdateBusy) return undefined;
         throw error;
       }
+      });
     },
     async fallbackFeatures(context: StarRailGachaFileContext) {
       const message = context.normalizedMessage;
@@ -479,18 +482,22 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       }
       const qq = String(user_id);
       if (view) return query(qq, view, recordArchive, context);
+      return withGachaDiagnostics({ game: 'sr', qq, profileId, signal }, async () => {
       try {
         const result = await updateGacha(qq, profileId, () =>
           context.reply($t("index.text_984739da33", { "profileId": profileId })));
         if (!result) return $t("index.text_2862a02274");
+        gachaDiagnosticStage('render');
         try {
           const { png } = await renderStarRailGachaResult(result);
           return { type: "image" as const, file: png };
-        } catch {
+        } catch (error) {
+          diagnoseGachaFailure(error);
           return $t("index.text_268e82a103", { "added": result.added });
         }
       } catch (error) {
         if (signal.aborted) return;
+        const failure = diagnoseGachaFailure(error);
         if (error instanceof StarRailGachaUpdateBusy) return error.message;
         if (error instanceof HoYoLabStarRailAuthKeyRejected) return error.message;
         if (error instanceof ProfileError) {
@@ -499,20 +506,9 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
           }
           if (error.code === "role-missing") return $t("index.text_9d881700c6", { "profileId": profileId });
         }
-        const limited = error instanceof GameRecordRequestError && error.reason === "rate-limited";
-        const reason = limited ? "rate-limited"
-          : (error instanceof ProfileError && error.code === "changed") ||
-            (error instanceof HoyoRequestError && error.code === "profile-changed") ? "profile-changed"
-          : error instanceof HoyoRequestError && error.code === "transport" ? "network-failed"
-          : error instanceof HoyoRequestError && error.status !== undefined && error.status >= 500 && error.status <= 599
-            ? "service-unavailable" : "request-failed";
-        try {
-          const { png } = await renderStarRailGachaFailure({ qq, profileId, reason });
-          return { type: "image" as const, file: png };
-        } catch {
-          return starRailGachaFailureText(reason);
-        }
+        return $t(`gacha.error.${failure}`, { profileId });
       }
+      });
     },
   };
 }

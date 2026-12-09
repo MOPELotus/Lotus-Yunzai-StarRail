@@ -887,6 +887,10 @@
     "hoyolab-gacha-sync": {
       "description": "校验海外authkey版本与sign_type，明确星铁自动授权拒绝时的官方链接录入提示",
       "source": "hoyolab-gacha-sync.ts"
+    },
+    "gacha.error": {
+      "description": "抽卡更新失败诊断",
+      "source": "index.ts"
     }
   },
   "messages": {
@@ -3738,7 +3742,24 @@
     "panel-damage-rules.relics.text_b1aa291d7e": "使装备者的暴击伤害提高[cdmg]%",
     "panel-damage-rules.relics.text_73f3f7259a": "进场速度达到145，全队击破特攻提高[stance]%（同套效果不叠加）",
     "hoyolab-gacha-sync.authkey-rejected": "国际服自动授权暂不可用，请好友私聊先发*抽卡链接，再于2分钟内发游戏内官方跃迁链接，已有记录保留。",
-    "account-report-renderer.archive-summary": "已归档月份：{length}/{value2}"
+    "account-report-renderer.archive-summary": "已归档月份：{length}/{value2}",
+    "gacha.error.login-required": "登录状态无效，请使用 #扫码登录{profileId} 重新登录",
+    "gacha.error.role-missing": "当前档案未检测到该游戏角色信息，无法同步",
+    "gacha.error.auth-failed": "认证未通过，请稍后重试",
+    "gacha.error.network": "网络连接异常中断，请检查网络后重试",
+    "gacha.error.timeout": "请求官方接口超时，请稍后重新发起",
+    "gacha.error.service": "官方服务暂不可用或正在维护，请稍后重试",
+    "gacha.error.rate-limited": "请求过于频繁，请稍后重试",
+    "gacha.error.risk": "触发风控或安全验证，请暂勿频繁尝试",
+    "gacha.error.profile-changed": "档案绑定的角色信息发生变动，请重新发起更新",
+    "gacha.error.data-invalid": "返回数据或协议格式不匹配，已记录诊断信息",
+    "gacha.error.storage": "本地数据读取或保存失败，若持续出现请联系维护者排查",
+    "gacha.error.proxy": "更新所需的网络代理或通道不可用，请检查网络配置",
+    "gacha.error.busy": "已有相同的更新任务正在执行中，请勿重复操作",
+    "gacha.error.unsupported": "当前游戏版本或所选区服暂不支持",
+    "gacha.error.render": "记录图片生成失败，可稍后重新尝试查询本地记录",
+    "gacha.error.api-rejected": "官方接口拒绝了本次请求，已记录返回错误码",
+    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息"
   },
   "parameters": {
     "account-report-renderer.text_47c5c11c00": {
