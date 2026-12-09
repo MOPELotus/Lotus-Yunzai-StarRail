@@ -18,6 +18,12 @@
       "sha256": "a3ab095c8434e36ceff07fae1402752bae7b65a282ad423707c8421aea7d5e01",
       "origin": "https://github.com/kissnavel/genshin",
       "originPath": "resources/StarRail/img/role/派遣头像.png"
+    },
+    {
+      "file": "game-logo.png",
+      "sha256": "4e3d93d1667d6b29353b2487bbc46de93c493f29754992b14fffab73f7284b2a",
+      "origin": "https://github.com/kissnavel/genshin",
+      "originPath": "resources/StarRail/img/other/logo.png"
     }
   ]
 }

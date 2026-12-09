@@ -17,5 +17,5 @@
 
 ### 实时便签（daily-note）
 - **布局参考**：来自 `Lotus-ReFactor` 固定提交 [`e28c6df5fd6212ce5943b4a9f7fba6e2bca32653`](https://github.com/MOPELotus/Lotus-ReFactor/tree/e28c6df5fd6212ce5943b4a9f7fba6e2bca32653) 中的 `resources/source-templates/genshin/html/player/daily-note-sr.html` 与 `daily-note-sr.css`。
-- **图片素材**：`bg.png`、`uidbg.png`、`avatar.png` 来自先前迁移保留的 `genshin` 模块资源目录（确切上游 Git SHA 未保留），已通过 `assets/daily-note/SOURCES.json` 记录逐文件 SHA256 指纹用于核对。
+- **图片素材**：`bg.png`、`uidbg.png`、`avatar.png`、`game-logo.png` 来自先前迁移保留的 `genshin` 模块资源目录（确切上游 Git SHA 未保留），已通过 `assets/daily-note/SOURCES.json` 记录逐文件 SHA256 指纹用于核对。
 - **版权说明**：原始项目为 <https://github.com/kissnavel/genshin>，游戏画面与图标版权归原权利方所有；本项目仅引用源已有素材用于模板适配，不宣称获得额外素材许可。

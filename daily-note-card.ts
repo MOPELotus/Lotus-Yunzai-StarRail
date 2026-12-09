@@ -2,9 +2,12 @@ import{Canvas,loadImage}from'skia-canvas';
 import{renderPng}from'@lotus-yunzai/skia';
 import type{DailyNoteCardModel,DailyNoteCardOptions}from'../../packages/skia/daily-note-card.ts';
 import{templateText as text,templateLines as lines,templateBox as box,boundedTemplate}from'../../packages/skia/template-canvas.ts';
-const assets=Promise.all(['bg.png','uidbg.png','avatar.png'].map(n=>loadImage(new URL('./assets/daily-note/'+n,import.meta.url).pathname)));
+import{createTranslator}from'../../packages/i18n/index.ts';
+import catalog from'./i18n/zh-CN.json';
+const $t=createTranslator('starrail',catalog.messages);
+const assets=Promise.all(['bg.png','uidbg.png','game-logo.png'].map(n=>loadImage(new URL('./assets/daily-note/'+n,import.meta.url).pathname)));
 export async function renderDailyNoteCard(model:DailyNoteCardModel,options:DailyNoteCardOptions={}){
- const group=model.groups[0]!,item=group.items[0]!,[bg,uidbg,fallbackAvatar]=await assets;
+ const group=model.groups[0]!,item=group.items[0]!,[bg,uidbg,gameLogo]=await assets;
  const measure=new Canvas(1,1).getContext('2d'),expeditions=item.expeditions??[],details=item.details??[];
  const rows=expeditions.map(row=>({...row,lines:lines(measure,row.name,440,30)}));
  const heights=rows.map(row=>Math.max(120,row.lines.length*38+35));
@@ -17,7 +20,16 @@ export async function renderDailyNoteCard(model:DailyNoteCardModel,options:Daily
   box(ctx,50,500,1100,height-770,'#d6d6d6',0);ctx.drawImage(uidbg!,50,195,670,200);
   text(ctx,`UID: ${item.uid??''}`,100,215,550,46,'#fff',true);text(ctx,item.nickname??group.name,100,300,550,38,'#fff');
   ctx.save();ctx.translate(820,38);ctx.rotate(.0698);box(ctx,0,0,280,460,'#fff',0);
-  const portrait=(item.avatar&&avatars.get(item.avatar))??fallbackAvatar;if(portrait)ctx.drawImage(portrait,30,20,220,270);
+  const portrait=item.avatar&&avatars.get(item.avatar);
+  if(portrait){
+   const size=Math.min(portrait.width,portrait.height);
+   ctx.save();ctx.beginPath();ctx.arc(140,155,110,0,Math.PI*2);ctx.clip();
+   ctx.drawImage(portrait,(portrait.width-size)/2,(portrait.height-size)/2,size,size,30,45,220,220);ctx.restore();
+  }else if(gameLogo){
+   const scale=Math.min(240/gameLogo.width,240/gameLogo.height);
+   const width=gameLogo.width*scale,height=gameLogo.height*scale;
+   ctx.drawImage(gameLogo,(280-width)/2,155-height/2,width,height);
+  }
   text(ctx,item.gameName,30,310,240,27,'#302b25',true);text(ctx,model.generatedAt,25,370,240,21,'#808080');ctx.restore();
   box(ctx,100,560,1000,320,'#e5e5e5',14);
   text(ctx,item.resourceName??item.gameName,160,590,420,36,'#302b25',true);
@@ -28,7 +40,7 @@ export async function renderDailyNoteCard(model:DailyNoteCardModel,options:Daily
   text(ctx,item.recovery,160,780,880,33,'#302b25');
   box(ctx,100,920,1000,80,'#302b25',0);box(ctx,100,920,24,80,'#b47f4c',0);
   text(ctx,details[0]?`${details[0].label} ${details[0].value}`:group.name,155,940,700,35,'#fff',true);
-  if(item.checkin)text(ctx,item.checkin,850,944,220,29,item.checkinStatus==='signed'?'#99bf9c':'#e7c788');
+  if(item.checkin)text(ctx,`${$t('panel-card.text_6ca05b2485')} ${item.checkin}`,750,944,320,29,item.checkinStatus==='signed'?'#99bf9c':'#e7c788');
   let y=1030;
   for(const[i,row]of rows.entries()){
    box(ctx,100,y,1000,heights[i]!,'#e5e5e5',14);
