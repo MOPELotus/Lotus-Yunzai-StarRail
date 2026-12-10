@@ -1,3 +1,4 @@
+import { readGameCharacterAliases } from "../../lib/game-character-aliases.ts";
 import { pathToFileURL } from "node:url";
 import { bindStarRailBusinessScope, starRailBusinessScope, starRailBusinessOwner, starRailBusinessDirectory } from "./business-identity.ts";
 import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
@@ -179,8 +180,11 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
   const panelDirectory = scoped && starRailBusinessDirectory(profiles, "panels", "");
   if (scoped) roleQFace = false;
   const privateConfigRoot = scoped ? pathToFileURL(starRailBusinessDirectory(profiles, "configuration/", "") + "/") : undefined;
-  const characterAliases = createGameCharacterAliasCommands(lockFile, signal, privateConfigRoot ? fileURLToPath(privateConfigRoot) : undefined);
-  const publicRank = createStarRailCustomRank(signal);
+  const aliasRoot = privateConfigRoot ? fileURLToPath(privateConfigRoot) : undefined;
+  const resourceRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const readAliases = () => readGameCharacterAliases("sr", aliasRoot, { resourceRoot });
+  const characterAliases = createGameCharacterAliasCommands(lockFile, signal, aliasRoot, { resourceRoot });
+  const publicRank = createStarRailCustomRank(signal, aliasRoot);
   const client = createProfileHoyoClient(profiles, hoyoTransport);
   const groupRank = createStarRailGroupRelicRank(profiles, lockFile, signal, { official: createStarRailCachedGroupPanels(profiles, client, lockFile) });
   const groupRankMatches = new WeakMap<StarRailGachaFileContext, Awaited<ReturnType<typeof resolveStarRailRelicRank>>>();
@@ -394,7 +398,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       if (matchPublicDamageRank(message, "sr")) return [$t("index.text_75c12439eb")];
       const panelCommand = parsePanelCommand(message);
       if (panelCommand?.type === "discard" || panelCommand?.type === "extreme") return [$t("index.text_75c12439eb")];
-      const rank = await resolveStarRailRelicRank(message);
+      const rank = await resolveStarRailRelicRank(message, readAliases);
       if (rank) {
         groupRankMatches.set(context, rank);
         return [$t("index.text_75c12439eb")];
@@ -463,7 +467,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       const relicRank = await groupRank.query(resolvedRank, context);
       if (relicRank !== undefined) return relicRank;
       const panelCommand = parsePanelCommand(context.normalizedMessage);
-      if (panelCommand && (panelCommand.type !== "showcase" || !panelCommand.name || await resolveStarRailCharacter(panelCommand.name))) {
+      if (panelCommand && (panelCommand.type !== "showcase" || !panelCommand.name || await resolveStarRailCharacter(panelCommand.name, aliasRoot))) {
         const userId = scoped ? starRailBusinessOwner(context, profiles) :
           ["list", "detail", "damage", "relics", "relic-list", "practice"].includes(panelCommand.type) ? panelQueryUser(context) : context.user_id;
         if (!userId || (typeof userId === "number" && (!Number.isSafeInteger(userId) || userId < 1))) {
@@ -476,7 +480,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
         const poolInfo = await queryStarRailPoolInfo(context.normalizedMessage, signal);
         if (poolInfo !== undefined) return poolInfo;
       }
-      const rankStats = await queryStarRailRankStats(context.normalizedMessage, signal);
+      const rankStats = await queryStarRailRankStats(context.normalizedMessage, signal, aliasRoot);
       if (rankStats !== undefined) return rankStats;
       const fileReply = await gachaFiles(context);
       if (fileReply !== undefined) return fileReply;

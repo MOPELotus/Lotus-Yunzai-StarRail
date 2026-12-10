@@ -1,4 +1,4 @@
-import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
+import { starRailBusinessOwner, starRailBusinessScope, starRailBusinessAliasRoot } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -73,7 +73,7 @@ export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof create
       const owner = starRailTraceOwner(account, account.role);
       const [panelSource, theme] = await Promise.all([
         readPanel(qq, uid, owner).then(snapshot => ({ snapshot, unreadable: false }), () => ({ snapshot: undefined, unreadable: true })),
-        readTheme(),
+        readTheme(undefined, { aliasRoot: starRailBusinessAliasRoot(profiles) }),
       ]);
       const { snapshot, unreadable } = panelSource;
       const defaultSource = unreadable ? $t("team-damage-command.text_084e056f0b") : $t("team-damage-command.text_644ac819c8");

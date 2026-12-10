@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -30,17 +31,17 @@ export function findStarRailRankCharacter(name: string) {
   if (matches.length === 1) return matches[0];
 }
 
-export async function resolveStarRailCharacter(name: string) {
+export async function resolveStarRailCharacter(name: string, aliasRoot?: string) {
   return findStarRailRankCharacter(name) ??
-    findStarRailRankCharacter((await readGameCharacterAliases("sr")).get(characterAliasKey(name)) ?? "");
+    findStarRailRankCharacter((await readGameCharacterAliases("sr", aliasRoot, { resourceRoot: fileURLToPath(new URL("../../", import.meta.url)) })).get(characterAliasKey(name)) ?? "");
 }
 
-export async function queryStarRailRankStats(message: string, signal: AbortSignal) {
-  const rank = await queryPublicDamageRank(message, "sr", resolveStarRailCharacter, signal);
+export async function queryStarRailRankStats(message: string, signal: AbortSignal, aliasRoot?: string) {
+  const rank = await queryPublicDamageRank(message, "sr", name => resolveStarRailCharacter(name, aliasRoot), signal);
   if (rank !== undefined) return rank;
   const name = rankStatsName(message);
   if (!name || signal.aborted) return;
-  const character = await resolveStarRailCharacter(name);
+  const character = await resolveStarRailCharacter(name, aliasRoot);
   if (!character || signal.aborted) return;
   const result = await fetchRankStats(character.id, signal);
   if (signal.aborted) return;

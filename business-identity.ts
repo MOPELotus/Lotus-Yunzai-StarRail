@@ -48,3 +48,7 @@ export function isStarRailBusinessOwnerKey(value: unknown): value is string {
 export function starRailScopedArchiveOptions(scope: GameCommandIdentity | undefined) {
   return scope?.kind === "qqbot" ? { scopedOwner: { owner: scope.owner, current: scope.current, signal: scope.signal } } : {};
 }
+
+export function starRailBusinessAliasRoot(store: object) {
+  return starRailBusinessScope(store) ? starRailBusinessDirectory(store, "configuration", "") : undefined;
+}

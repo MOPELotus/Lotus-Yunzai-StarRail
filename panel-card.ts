@@ -53,14 +53,14 @@ async function readJson(file: string): Promise<Json> {
   }
 }
 
-export async function readTheme(directory = Bun.env.LOTUS_STAR_RAIL_PANEL_THEME_DIR?.trim() || starRailGachaThemeDirectory()) {
+export async function readTheme(directory = Bun.env.LOTUS_STAR_RAIL_PANEL_THEME_DIR?.trim() || starRailGachaThemeDirectory(), { aliasRoot }: { readonly aliasRoot?: string } = {}) {
   const root = resolve(directory);
   const lists = join(root, "meta-sr");
   const [characters, weapons, relics, relicValues, defaultStyle, customAliases, commaGroup] = await Promise.all([
     readJson(join(lists, "character", "data.json")), readJson(join(lists, "weapon", "data.json")),
     readJson(join(lists, "artifact", "data.json")), readJson(join(lists, "artifact", "meta.json")),
     Bun.file(join(root, "common", "common.css")).exists(),
-    readGameCharacterAliases("sr", undefined, { includePreset: true }),
+    readGameCharacterAliases("sr", aliasRoot, { includePreset: true, resourceRoot: fileURLToPath(new URL("../../", import.meta.url)) }),
     readPanelCommaGroup(),
   ]);
   const relicById = new Map<string, { name: string; abbr?: string; asset: readonly [string, string, string] }>();

@@ -15,7 +15,7 @@ import type { MessageEvent, ReplyOptions } from "../../lib/messages.ts";
 import type { LegacyPanelRecoveryOffer } from "../../lib/legacy-panel-recovery-flow.ts";
 import { createStarRailPanelOriginals } from "./panel-original.ts";
 import type { PanelRebuilder } from "../../lib/panel-rebuild.ts";
-import { findPanelAvatar, makePanelDetailCard, makePanelListCards, makePanelPracticeCards, makePanelRelicCard, makePanelRelicListCard, readPanelDamageMetadata, readPanelTalentCons, readTheme } from "./panel-card.ts";
+import { findPanelAvatar, makePanelDetailCard, makePanelListCards, makePanelPracticeCards, makePanelRelicCard, makePanelRelicListCard, readPanelDamageMetadata, readPanelTalentCons, readTheme as readDefaultTheme } from "./panel-card.ts";
 import { calculateEquipmentAttributeRows, changePanelLevel, formatPanelAttributeRows } from "./panel-attributes.ts";
 import { changePanelEidolon } from "./panel-eidolon.ts";
 import { changePanelRelicSets } from "./panel-relic-set.ts";
@@ -30,7 +30,7 @@ import { applyStarRailTraces, confirmedStarRailTraces, matchesStarRailTraceOwner
   starRailTraceOwner, type StarRailTraceOwner } from "./panel-trace-refresh.ts";
 import { fetchStarRailShowcase, ShowcaseError, showcaseProviderNames, showcaseTarget } from "./panel-showcase.ts";
 import { readShowcaseServer } from "./panel-showcase-config.ts";
-import { resolveStarRailCharacter } from "./rank-statistics.ts";
+import { resolveStarRailCharacter as resolveDefaultStarRailCharacter } from "./rank-statistics.ts";
 import { formatStarRailDamageChange, hasPersonalDamage, personalDamageMetricLabel, personalDamageNames,
   readStarRailPersonalDamage, type StarRailPersonalDamage } from "./panel-damage.ts";
 import { renderStarRailPanelPractice } from "./panel-practice-skia.ts";
@@ -106,6 +106,9 @@ export function createStarRailPanel(
   { qFace = true } = {},
 ) {
   const scope = starRailBusinessScope(profiles);
+  const aliasRoot = scope ? starRailBusinessDirectory(profiles, "configuration", "") : undefined;
+  const readTheme = (directory?: string) => readDefaultTheme(directory, { aliasRoot });
+  const resolveStarRailCharacter = (name: string) => resolveDefaultStarRailCharacter(name, aliasRoot);
   const settingsRoot = scope ? pathToFileURL(starRailBusinessDirectory(profiles, "configuration", "") + "/") : configRoot;
   const privateTraceDirectory = starRailBusinessDirectory(profiles, "traces", traceDirectory);
   const panelDirectory = scope ? starRailBusinessDirectory(profiles, "panels", "") : archiveDirectory;

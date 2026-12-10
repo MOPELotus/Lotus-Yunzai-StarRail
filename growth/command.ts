@@ -1,4 +1,4 @@
-import { starRailBusinessOwner, starRailBusinessScope } from "../business-identity.ts";
+import { starRailBusinessOwner, starRailBusinessScope, starRailBusinessAliasRoot } from "../business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -34,7 +34,7 @@ type Context = { readonly message_type?: string; readonly user_id?: number; read
 type Query = NonNullable<ReturnType<typeof matchStarRailGrowth>>;
 
 export function createStarRailGrowthQuery(profiles: Profiles, client: Client, lifecycle: AbortSignal,
-  { resolve = resolveStarRailCharacter, render = renderStarRailGrowth }: { resolve?: typeof resolveStarRailCharacter; render?: Render } = {}) {
+  { resolve = (name: string) => resolveStarRailCharacter(name, starRailBusinessAliasRoot(profiles)), render = renderStarRailGrowth }: { resolve?: typeof resolveStarRailCharacter; render?: Render } = {}) {
   return async (context: Context, query: Query) => {
     if (lifecycle.aborted) return [];
     if (query.mode !== "calculate") return help;

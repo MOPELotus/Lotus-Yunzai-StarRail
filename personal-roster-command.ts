@@ -1,4 +1,4 @@
-import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
+import { starRailBusinessOwner, starRailBusinessScope, starRailBusinessAliasRoot } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -21,7 +21,7 @@ type Client = Pick<ReturnType<typeof createProfileHoyoClient>, "fetchStarRailPer
 const changed = $t("personal-roster-command.text_1b3721abe9");
 
 export function createStarRailRosterQuery(profiles: Profiles, client: Client, lifecycle: AbortSignal,
-  { theme = readTheme, draw = renderStarRailPersonalRoster, now = () => new Date(), qFace = true } = {}) {
+  { theme = () => readTheme(undefined, { aliasRoot: starRailBusinessAliasRoot(profiles) }), draw = renderStarRailPersonalRoster, now = () => new Date(), qFace = true } = {}) {
   return async function query(context: RosterContext, spec: RosterCommand) {
     const transport = starRailBusinessScope(profiles)?.signal ?? context.privateCredentialSignal;
     const signal = transport ? AbortSignal.any([lifecycle, transport]) : lifecycle;

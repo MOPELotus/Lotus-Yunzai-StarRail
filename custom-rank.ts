@@ -22,11 +22,11 @@ export function readStarRailRankingPanel(value: unknown, uid: string, character:
   return { ...snapshot, uid };
 }
 
-export function createStarRailCustomRank(signal: AbortSignal) {
+export function createStarRailCustomRank(signal: AbortSignal, aliasRoot?: string) {
   return createArkRankCommand("sr", signal, {
-    resolveCharacter: resolveStarRailCharacter,
+    resolveCharacter: name => resolveStarRailCharacter(name, aliasRoot),
     async renderRank(character, { title, metric, filters, count, rows }, context) {
-      const theme = await readTheme();
+      const theme = await readTheme(undefined, { aliasRoot });
       const views = await Promise.all(rows.map(async (row): Promise<RelicRankRow> => {
         const avatar: PanelAvatar = {
           id: String(character.id), name: character.name, rank: row.cons, level: row.level,
@@ -51,7 +51,7 @@ export function createStarRailCustomRank(signal: AbortSignal) {
       const snapshot = readStarRailRankingPanel(response, uid, character);
       const avatar = snapshot?.avatars.find(row => row.id === String(character.id));
       if (!snapshot || !avatar || signal.aborted) return;
-      const theme = await readTheme();
+      const theme = await readTheme(undefined, { aliasRoot });
       const model = await makePanelDetailCard(snapshot, avatar, theme, signal, { localOnly: true, sourceLabel: $t("custom-rank.text_ce5ee012b3") });
       if (signal.aborted) return;
       const { png } = await renderStarRailPanelDetail(model, theme.root, "auto", context.inlineImageByteLimit);
