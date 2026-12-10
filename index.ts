@@ -1,3 +1,6 @@
+import { pathToFileURL } from "node:url";
+import { bindStarRailBusinessScope, starRailBusinessScope, starRailBusinessOwner, starRailBusinessDirectory } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { splitGachaPoolPages } from "../../lib/gacha-pool-pages.ts";
 import { fileURLToPath as panelCacheFilePath } from "node:url";
@@ -93,24 +96,14 @@ const specialPools = new Map<string, StarRailGachaDetailPool>([
   ["角色联动", "GachaType_CollabAvatarUp"], ["联动角色", "GachaType_CollabAvatarUp"], ["光锥联动", "GachaType_CollabEquipmentUp"], ["联动光锥", "GachaType_CollabEquipmentUp"], ["联动武器", "GachaType_CollabEquipmentUp"],
   ["武器联动", "GachaType_CollabEquipmentUp"], ["新手", "GachaType_Newbie"],
 ]);
-const historyRoot = fileURLToPath(new URL("../../data/starRailGachaJson/", import.meta.url));
-const legacyHistoryRoots = ["Lotus-Plugin", "Lotus-ReFactor"].flatMap(directory => [
+const defaultHistoryRoot = fileURLToPath(new URL("../../data/starRailGachaJson/", import.meta.url));
+const defaultLegacyHistoryRoots = ["Lotus-Plugin", "Lotus-ReFactor"].flatMap(directory => [
   `../${directory}/data/starRailGachaJson/`,
   `../../data/legacy-game-history/${directory}/starRailGachaJson/`,
 ].map(path => fileURLToPath(new URL(path, import.meta.url))));
-const recordsRoot = fileURLToPath(new URL("../../data/starRailGachaRows/", import.meta.url));
-const legacyRecordsRoot = fileURLToPath(new URL("../../data/srJson/", import.meta.url));
-const help = [
-  $t("index.text_a5195432b4"),
-  $t("index.text_60f47bfb7a"),
-  $t("index.text_4faa61b59e"),
-  $t("index.text_0091326249"),
-  $t("index.text_6b9d5478c4"),
-  $t("index.text_ae09639572"),
-  $t("index.text_7bb7cdc628"),
-  $t("index.text_c6f8bed3e1"),
-  $t("index.text_1629f8ef03"),
-].join("\n");
+const defaultRecordsRoot = fileURLToPath(new URL("../../data/starRailGachaRows/", import.meta.url));
+const defaultLegacyRecordsRoot = fileURLToPath(new URL("../../data/srJson/", import.meta.url));
+const help = "https://www.lotusshared.cn/yunzai/";
 
 type GachaView = { readonly detail: StarRailGachaDetailPool; readonly allPools?: true; readonly collabOnly?: true } | { readonly version: VersionPool }
   | { readonly special: SpecialPool; readonly statistics: boolean; readonly onlyCollab?: boolean };
@@ -166,38 +159,50 @@ function matchGachaCommand(input: string) {
   if (profileId <= MAX_PROFILE_ID) return { profileId, query: view, recordArchive: recordArchive || !!legacy };
 }
 
-export function createModule({ signal, lockFile, runtimeVersion, roleQFace = true, panelCacheRuntime, hoyoTransport }: {
+export function createModule({ signal, lockFile, runtimeVersion, roleQFace = true, panelCacheRuntime, hoyoTransport, profileScope }: {
   signal: AbortSignal;
+  profileScope?: GameCommandIdentity;
   lockFile: Parameters<typeof createStarRailGachaHistoryStore>[1];
   runtimeVersion?: { readonly version?: string; readonly revision?: string };
   roleQFace?: boolean;
   panelCacheRuntime?: PanelCacheRuntime;
   hoyoTransport?: Parameters<typeof createProfileHoyoClient>[1];
 }) {
-  const profiles = createProfileStore(Bun.env.LOTUS_PROFILE_DIR || undefined);
-  const characterAliases = createGameCharacterAliasCommands(lockFile, signal);
+  signal = profileScope ? AbortSignal.any([signal, profileScope.signal]) : signal;
+  const profiles = profileScope?.store ?? createProfileStore(Bun.env.LOTUS_PROFILE_DIR || undefined);
+  bindStarRailBusinessScope(profiles, profileScope);
+  const scoped = starRailBusinessScope(profiles);
+  const historyRoot = starRailBusinessDirectory(profiles, "gacha-history", defaultHistoryRoot);
+  const recordsRoot = starRailBusinessDirectory(profiles, "gacha-records", defaultRecordsRoot);
+  const legacyRecordsRoot = starRailBusinessDirectory(profiles, "legacy-disabled/records", defaultLegacyRecordsRoot);
+  const legacyHistoryRoots = scoped ? [] : defaultLegacyHistoryRoots;
+  const panelDirectory = scoped && starRailBusinessDirectory(profiles, "panels", "");
+  if (scoped) roleQFace = false;
+  const privateConfigRoot = scoped ? pathToFileURL(starRailBusinessDirectory(profiles, "configuration/", "") + "/") : undefined;
+  const characterAliases = createGameCharacterAliasCommands(lockFile, signal, privateConfigRoot ? fileURLToPath(privateConfigRoot) : undefined);
   const publicRank = createStarRailCustomRank(signal);
   const client = createProfileHoyoClient(profiles, hoyoTransport);
   const groupRank = createStarRailGroupRelicRank(profiles, lockFile, signal, { official: createStarRailCachedGroupPanels(profiles, client, lockFile) });
   const groupRankMatches = new WeakMap<StarRailGachaFileContext, Awaited<ReturnType<typeof resolveStarRailRelicRank>>>();
-  const panel = createStarRailPanel(profiles, client, lockFile, signal, groupRank, undefined, undefined, undefined, { qFace: roleQFace });
-  const panelArchive = createStarRailPanelArchive(lockFile);
+  const panel = createStarRailPanel(profiles, client, lockFile, signal, groupRank, panelDirectory || undefined, undefined, scoped ? starRailBusinessDirectory(profiles, "showcase-panels", "") : undefined, { qFace: roleQFace });
+  const panelArchive = createStarRailPanelArchive(lockFile, panelDirectory || undefined, profileScope);
   const transferPanel = createStarRailPanelTransfer(profiles, lockFile, signal);
   const roster = createStarRailRosterQuery(profiles, client, signal, { qFace: roleQFace });
   const personalRecord = createStarRailPersonalRecordQuery(profiles, client, signal);
   const gridFight = createStarRailGridFightQuery(profiles, client, signal);
   const growth = createStarRailGrowthQuery(profiles, client, signal);
   const rogue = createStarRailRogueQuery(profiles, client, signal);
-  const teamDamage = createStarRailTeamDamageQuery(profiles, createStarRailPersonalPanelReader(lockFile), signal);
+  const teamDamage = createStarRailTeamDamageQuery(profiles, createStarRailPersonalPanelReader(lockFile, panelDirectory || undefined, scoped ? { traceDirectory: starRailBusinessDirectory(profiles, "traces", ""), allowLegacy: false, profileScope } : undefined), signal);
   const monthlyArchive = createStarRailMonthlyArchive(
-    fileURLToPath(new URL("../../data/starrail/monthly/", import.meta.url)),
-    ["../../backup/legacy-data/SR_NoteData/", "../../data/SR_NoteData/"].map(path => fileURLToPath(new URL(path, import.meta.url))),
-    lockFile);
+    starRailBusinessDirectory(profiles, "monthly", fileURLToPath(new URL("../../data/starrail/monthly/", import.meta.url))),
+    (scoped ? [] : ["../../backup/legacy-data/SR_NoteData/", "../../data/SR_NoteData/"]).map(path => fileURLToPath(new URL(path, import.meta.url))),
+    lockFile, profileScope);
   const monthly = createStarRailMonthlyQuery(profiles, client, signal, monthlyArchive);
   const ledger = createStarRailLedgerQuery(profiles, client, signal);
   const online = createStarRailOnlineQuery(profiles, client, signal);
-  const simulate = createStarRailSimulation({ lockFile, signal, async readIndependentLegacy(key) {
+  const simulate = createStarRailSimulation({ lockFile, signal, profileScope, ...(scoped ? { directory: starRailBusinessDirectory(profiles, "simulation", "") } : {}), async readIndependentLegacy(key) {
     signal.throwIfAborted();
+    if (scoped) return;
     const reply = await globalThis.redis?.multi().get(key).addCommand(["PEXPIRETIME", key]).exec();
     signal.throwIfAborted();
     if (!reply || reply[0] === null || reply[1] === -2) return;
@@ -207,8 +212,8 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
     }
     return { raw, expiresAt };
   } });
-  const history = createStarRailGachaHistoryStore(historyRoot, lockFile, legacyHistoryRoots);
-  const archive = createStarRailGachaRecordArchive({ directory: recordsRoot, legacyDirectory: legacyRecordsRoot }, lockFile);
+  const history = createStarRailGachaHistoryStore(historyRoot, lockFile, legacyHistoryRoots, profileScope);
+  const archive = createStarRailGachaRecordArchive({ directory: recordsRoot, legacyDirectory: legacyRecordsRoot }, lockFile, profileScope);
   const hasDisplayHistory = async (qq: string, uid: string) =>
     (await history.read(qq, uid) ?? await history.readLegacy(qq, uid)) !== null;
   const gachaFiles = createStarRailGachaFiles(profiles, archive, signal, runtimeVersion?.version ?? runtimeVersion?.revision ?? "dev",
@@ -369,6 +374,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       });
     },
     async fallbackFeatures(context: StarRailGachaFileContext) {
+      if (scoped && starRailBusinessOwner(context, profiles) !== scoped.owner) return [];
       const message = context.normalizedMessage;
       if (matchPanelTransferCommand(message)?.game === "sr") return [$t("index.text_75c12439eb")];
       const customRankCommand = matchArkRankCommand(message);
@@ -398,7 +404,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       return [];
     },
     async fallback(_message: string, context: StarRailGachaFileContext & StarRailGroupRankContext &
-      Partial<Pick<MessageEvent, "forward" | "privateCredentialSignal" | "reply_id" | "lookupReply" | "message">> & {
+      Partial<Pick<MessageEvent, "profileOwner" | "protocolMessage" | "forward" | "privateCredentialSignal" | "reply_id" | "lookupReply" | "message">> & {
       readonly at?: string | number;
       readonly isNapCat?: (signal: AbortSignal) => Promise<boolean>;
       readonly adapter?: "milky";
@@ -412,12 +418,13 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       readonly reply?: (message: string | { readonly type: "image"; readonly file: Uint8Array }, quote?: boolean,
         options?: Parameters<MessageEvent["reply"]>[2]) => unknown;
     }) {
+      if (scoped && starRailBusinessOwner(context, profiles) !== scoped.owner) return;
       const transfer = matchPanelTransferCommand(context.normalizedMessage);
       if (transfer?.game === "sr") return transferPanel(transfer, context);
       const customRankCommand = matchArkRankCommand(context.normalizedMessage);
       if (customRankCommand) return publicRank(customRankCommand, context);
       const sources = matchStarRailShowcaseSettings(context.normalizedMessage);
-      if (sources) return runStarRailShowcaseSettings(sources, context, signal);
+      if (sources) return runStarRailShowcaseSettings(sources, context, signal, privateConfigRoot);
       const original = starRailOriginalCommand(context.normalizedMessage);
       if (original) return await panel.original(context) ?? (original === "explicit" ? $t("index.text_22f0fa691a") : undefined);
       const linked = await gachaLink(context);
@@ -441,8 +448,8 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       if (rogueCommand) return rogue(context, rogueCommand);
       const challenge = parseChallengeQuery(context.normalizedMessage);
       if (challenge) {
-        const userId = context.user_id;
-        if (typeof userId !== "number" || !Number.isSafeInteger(userId) || userId < 1) {
+        const userId = starRailBusinessOwner(context, profiles);
+        if (!userId) {
           return $t("index.text_30e59aeb81");
         }
         return queryStarRailChallenge(String(userId), challenge, profiles, client, signal, context.isNapCat,
@@ -457,9 +464,9 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       if (relicRank !== undefined) return relicRank;
       const panelCommand = parsePanelCommand(context.normalizedMessage);
       if (panelCommand && (panelCommand.type !== "showcase" || !panelCommand.name || await resolveStarRailCharacter(panelCommand.name))) {
-        const userId = ["list", "detail", "damage", "relics", "relic-list", "practice"].includes(panelCommand.type)
-          ? panelQueryUser(context) : context.user_id;
-        if (typeof userId !== "number" || !Number.isSafeInteger(userId) || userId < 1) {
+        const userId = scoped ? starRailBusinessOwner(context, profiles) :
+          ["list", "detail", "damage", "relics", "relic-list", "practice"].includes(panelCommand.type) ? panelQueryUser(context) : context.user_id;
+        if (!userId || (typeof userId === "number" && (!Number.isSafeInteger(userId) || userId < 1))) {
           return $t("index.text_ebb89ab276");
         }
         return panel(String(userId), panelCommand, context);
@@ -476,8 +483,8 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       if (helpCommand.test(context.normalizedMessage)) return help;
       if (!command) return;
       const { profileId, query: view, recordArchive } = command;
-      const { user_id } = context;
-      if (typeof user_id !== "number" || !Number.isSafeInteger(user_id) || user_id < 1) {
+      const user_id = starRailBusinessOwner(context, profiles);
+      if (!user_id) {
         return $t("index.text_044e9e1792");
       }
       const qq = String(user_id);

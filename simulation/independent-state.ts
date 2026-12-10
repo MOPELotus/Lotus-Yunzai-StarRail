@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { type GameCommandIdentity } from "../../../lib/scoped-business-identity.ts";
+import { starRailScopedArchiveOptions } from "../business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -80,17 +83,17 @@ function readLegacy(entry: Awaited<ReturnType<ReadIndependentWarpKey>>, day: str
 }
 
 export function createIndependentWarpDraw(lock: AcquireRoleArchiveLock, directory: string,
-  readPrevious: ReadIndependentWarpKey | undefined, signal: AbortSignal) {
-  const options = { subject: $t("simulation.independent-state.text_361997ebd4"), lockSuffix: "independent-warp", maxBytes: 64 * 1024, rejectNull: true };
+  readPrevious: ReadIndependentWarpKey | undefined, signal: AbortSignal, scope?: GameCommandIdentity) {
+  const options = { ...starRailScopedArchiveOptions(scope), subject: $t("simulation.independent-state.text_361997ebd4"), lockSuffix: "independent-warp", maxBytes: 64 * 1024, rejectNull: true };
   const groupArchive = createRoleJsonArchive(join(directory, "independent-group"), lock, options);
   const privateArchive = createRoleJsonArchive(join(directory, "independent-private"), lock, options);
   return async ({ qq, group, time, now, pool, random, isOwner, rules }: {
     qq: string; group?: string; time: number; now: () => number; pool: WarpPool;
     random: () => number; isOwner: () => boolean; rules: IndependentWarpSettings;
   }) => {
-    const archive = group ? groupArchive : privateArchive;
-    const id = { qq, uid: group ?? "1" };
-    const previous = await archive.read(id.qq, id.uid) === null && readPrevious
+    const archive = scope && group ? createRoleJsonArchive(join(directory, "independent-conversations", createHash("sha256").update(group).digest("hex")), lock, options) : group ? groupArchive : privateArchive;
+    const id = { qq, uid: scope ? "1" : group ?? "1" };
+    const previous = await archive.read(id.qq, id.uid) === null && !scope && readPrevious
       ? await readPrevious(group ? `sr-gacha:group:${group}:user:${qq}` : `sr-gacha:private:${qq}`) : undefined;
     return archive.update<{ text: string } | { pulls: WarpPull[]; pity: number }>(id, async () => signal.throwIfAborted(), input => {
       const current = Math.max(time, now());

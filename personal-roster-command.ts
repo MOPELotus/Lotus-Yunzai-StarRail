@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -8,7 +9,7 @@ import { renderStarRailPersonalRoster } from "./personal-roster-card.ts";
 import { buildStarRailPersonalRoster, type RosterCommand } from "./personal-roster-model.ts";
 
 interface RosterContext {
-  readonly user_id?: number;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity;
   readonly message_type?: string;
   readonly isDelegated?: boolean;
   readonly privateCredentialSignal?: AbortSignal;
@@ -22,11 +23,12 @@ const changed = $t("personal-roster-command.text_1b3721abe9");
 export function createStarRailRosterQuery(profiles: Profiles, client: Client, lifecycle: AbortSignal,
   { theme = readTheme, draw = renderStarRailPersonalRoster, now = () => new Date(), qFace = true } = {}) {
   return async function query(context: RosterContext, spec: RosterCommand) {
-    const signal = context.privateCredentialSignal ? AbortSignal.any([lifecycle, context.privateCredentialSignal]) : lifecycle;
+    const transport = starRailBusinessScope(profiles)?.signal ?? context.privateCredentialSignal;
+    const signal = transport ? AbortSignal.any([lifecycle, transport]) : lifecycle;
     if (signal.aborted) return [];
-    const user = context.user_id;
+    const user = starRailBusinessOwner(context, profiles);
     if (context.isDelegated || (context.message_type !== "private" && context.message_type !== "group") ||
-      typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) return $t("personal-roster-command.text_8b4da19eb2");
+      !user) return $t("personal-roster-command.text_8b4da19eb2");
     const { mode, profileId } = spec;
     if (profileId < 1 || profileId > MAX_PROFILE_ID) return $t("personal-roster-command.text_68901e8078", { "MAX_PROFILE_ID": MAX_PROFILE_ID });
     const qq = String(user);

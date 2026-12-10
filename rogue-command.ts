@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -5,14 +6,14 @@ import { MAX_PROFILE_ID, ProfileError, type createProfileStore } from "@lotus-yu
 import { HoyoRequestError, type createProfileHoyoClient } from "@lotus-yunzai/hoyo-client";
 import { renderStarRailRogue, starRailRogueText } from "./rogue-card.ts";
 import { makeRogueCard, type RogueCard, type RogueQuery } from "./rogue-model.ts";
-import { ownOperationSession, type OwnOperationContext } from "../../lib/own-operation-session.ts";
+import { ownBusinessOperationSession, type OwnOperationContext } from "../../lib/own-operation-session.ts";
 
 type Profiles = Pick<ReturnType<typeof createProfileStore>, "requestSelectedContext">;
 type Client = Pick<ReturnType<typeof createProfileHoyoClient>, "fetchStarRailRogue">;
 type Draw = (...args: Parameters<typeof renderStarRailRogue>) => Promise<{ png: Uint8Array }>;
 type Route = Parameters<Client["fetchStarRailRogue"]>[1];
 type RogueContext = OwnOperationContext & {
-  readonly user_id?: number;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity;
   readonly self_id?: number;
   readonly message_type?: string;
   readonly at?: number | string;
@@ -29,12 +30,12 @@ const splitRecords = 8;
 export function createStarRailRogueQuery(profiles: Profiles, client: Client, lifecycle: AbortSignal, draw: Draw = renderStarRailRogue) {
   return async (context: RogueContext, request: RogueQuery) => {
     if (request.mode === "weekly-help") return $t("rogue-command.text_48739f1416");
-    const user = context.user_id;
-    const groupSession = context.message_type === "group" ? ownOperationSession(context) : undefined;
-    const credential = groupSession?.signal ?? (context.message_type === "private" ? context.privateCredentialSignal : undefined);
+    const user = starRailBusinessOwner(context, profiles);
+    const groupSession = context.message_type === "group" ? ownBusinessOperationSession(context) : undefined;
+    const credential = starRailBusinessScope(profiles)?.signal ?? groupSession?.signal ?? (context.message_type === "private" ? context.privateCredentialSignal : undefined);
     if (!credential || context.isDelegated ||
         (context.at !== undefined && String(context.at) !== String(context.self_id)) ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("rogue-command.text_ac507189b9");
     }
     const signal = AbortSignal.any([lifecycle, credential]);

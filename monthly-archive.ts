@@ -1,3 +1,5 @@
+import { isStarRailBusinessOwnerKey, starRailScopedArchiveOptions } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -33,7 +35,7 @@ function object(raw: unknown) {
 }
 
 function identityValid({ qq, accountId, uid, gameBiz, region }: StarRailMonthlyIdentity) {
-  return /^[1-9]\d{0,19}$/u.test(qq) && /^[1-9]\d{0,19}$/u.test(accountId) &&
+  return isStarRailBusinessOwnerKey(qq) && /^[1-9]\d{0,19}$/u.test(accountId) &&
     ((gameBiz === "hkrpg_cn" && /^[1-5]\d{8}$/u.test(uid) && region === (uid.startsWith("5") ? "prod_qd_cn" : "prod_gf_cn")) ||
       (gameBiz === "hkrpg_global" && /^[1-9]\d{8,9}$/u.test(uid) && /^prod_official_(?:usa|eur|asia|cht)$/u.test(region)));
 }
@@ -75,15 +77,15 @@ function ordered(months: Map<string, StarRailArchivedMonth>) {
 }
 
 const maxBytes = 4 * 1024 * 1024;
-export function createStarRailMonthlyArchive(directory: string, legacyDirectories: readonly string[], lockFile: AcquireRoleArchiveLock) {
+export function createStarRailMonthlyArchive(directory: string, legacyDirectories: readonly string[], lockFile: AcquireRoleArchiveLock, scope?: GameCommandIdentity) {
   const files = createRoleJsonArchive(directory, lockFile, {
-    subject: $t("monthly-archive.text_f2678d5992"), lockSuffix: "starrail-monthly", maxBytes, rejectNull: true,
+    subject: $t("monthly-archive.text_f2678d5992"), lockSuffix: "starrail-monthly", maxBytes, rejectNull: true, ...starRailScopedArchiveOptions(scope),
   });
   return {
     async read(identity: StarRailMonthlyIdentity) {
       if (!identityValid(identity)) invalid();
       const months = new Map<string, StarRailArchivedMonth>();
-      for (const legacy of legacyDirectories) {
+      for (const legacy of scope?.kind === "qqbot" ? [] : legacyDirectories) {
         const historic = await readMigrationSourceFile(legacy, join(legacy, `${identity.uid}.json`), maxBytes);
         if (!historic) continue;
         const years = object(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(historic.bytes)));

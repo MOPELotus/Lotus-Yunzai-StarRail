@@ -1,3 +1,4 @@
+import { isScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -18,7 +19,7 @@ export function matchStarRailShowcaseSettings(message: string) {
 }
 
 type SettingsCommand = NonNullable<ReturnType<typeof matchStarRailShowcaseSettings>>;
-type Context = Partial<Pick<MessageFallbackContext, "canManagePackages" | "group_id" | "groupActivitySignal" | "isDelegated" |
+type Context = Partial<Pick<MessageFallbackContext, "profileOwner" | "canManagePackages" | "group_id" | "groupActivitySignal" | "isDelegated" |
   "privateCredentialSignal" | "self_id" | "user_id">> & { readonly message_type?: string };
 
 function sourceSummary(selection: string) {
@@ -35,10 +36,11 @@ function positiveId(value: unknown): boolean {
 
 export async function runStarRailShowcaseSettings(command: SettingsCommand, context: Context, lifecycle: AbortSignal,
   root = new URL("../../", import.meta.url)) {
-  const connection = context.message_type === "group" && positiveId(context.group_id) ? context.groupActivitySignal :
-    context.message_type === "private" ? context.privateCredentialSignal : undefined;
-  const authorized = () => context.canManagePackages === true && !context.isDelegated && positiveId(context.self_id) &&
-    positiveId(context.user_id) && !lifecycle.aborted && connection?.aborted === false;
+  const scope = isScopedBusinessIdentity(context.profileOwner) ? context.profileOwner : undefined;
+  const connection = scope?.signal ?? (context.message_type === "group" && positiveId(context.group_id) ? context.groupActivitySignal :
+    context.message_type === "private" ? context.privateCredentialSignal : undefined);
+  const authorized = () => !context.isDelegated && !lifecycle.aborted && connection?.aborted === false &&
+    (context.profileOwner !== undefined ? !!scope?.allows("game-settings") : context.canManagePackages === true && positiveId(context.self_id) && positiveId(context.user_id));
   if (!authorized() || !connection) return $t("panel-showcase-command.text_8540a9a432");
   const signal = AbortSignal.any([lifecycle, connection]);
   const overridden = () => !!Bun.env.LOTUS_STAR_RAIL_SHOWCASE_SERVER?.trim();

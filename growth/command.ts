@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "../business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -27,7 +28,7 @@ export function matchStarRailGrowth(message: string) {
 type Profiles = Pick<ReturnType<typeof createProfileStore>, "requestSelectedContext">;
 type Client = Pick<ReturnType<typeof createProfileHoyoClient>, "fetchStarRailGrowth">;
 type Render = (...args: Parameters<typeof renderStarRailGrowth>) => Promise<{ readonly png: Uint8Array }>;
-type Context = { readonly message_type?: string; readonly user_id?: number; readonly self_id?: number; readonly at?: number | string;
+type Context = { readonly message_type?: string; readonly user_id?: number; readonly profileOwner?: import("../../../lib/scoped-business-identity.ts").ScopedBusinessIdentity; readonly self_id?: number; readonly at?: number | string;
   readonly isDelegated?: boolean; readonly privateCredentialSignal?: AbortSignal; readonly groupActivitySignal?: AbortSignal;
   readonly inlineImageByteLimit?: number };
 type Query = NonNullable<ReturnType<typeof matchStarRailGrowth>>;
@@ -37,11 +38,11 @@ export function createStarRailGrowthQuery(profiles: Profiles, client: Client, li
   return async (context: Context, query: Query) => {
     if (lifecycle.aborted) return [];
     if (query.mode !== "calculate") return help;
-    const connection = context.message_type === "private" ? context.privateCredentialSignal :
-      context.message_type === "group" ? context.groupActivitySignal : undefined;
-    const user = context.user_id;
+    const connection = starRailBusinessScope(profiles)?.signal ?? (context.message_type === "private" ? context.privateCredentialSignal :
+      context.message_type === "group" ? context.groupActivitySignal : undefined);
+    const user = starRailBusinessOwner(context, profiles);
     if (!connection || context.isDelegated || (context.at !== undefined && String(context.at) !== String(context.self_id)) ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("growth.command.text_79f84d7379");
     }
     const signal = AbortSignal.any([lifecycle, connection]);

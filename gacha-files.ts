@@ -1,3 +1,5 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
+import { isScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -26,8 +28,8 @@ export function matchesStarRailGachaFiles(context: StarRailGachaFileContext): bo
   if (imported) return Number(imported[2] ?? 1) <= MAX_PROFILE_ID;
   const validId = (value: number | undefined) => value !== undefined && Number.isSafeInteger(value) && value > 0;
   if (context.attachment && /\.json$/iu.test(context.attachment.name) &&
-      validId(context.self_id) && validId(context.user_id) &&
-      (context.message_type === "private" || (context.message_type === "group" && validId(context.group_id)))) return true;
+      (isScopedBusinessIdentity(context.profileOwner) && context.profileOwner.current() || validId(context.self_id) && validId(context.user_id)) &&
+      (isScopedBusinessIdentity(context.profileOwner) || context.message_type === "private" || (context.message_type === "group" && (isScopedBusinessIdentity(context.profileOwner) || validId(context.group_id))))) return true;
   const exported = exportCommand.exec(command);
   return !!exported && Number(exported[3] ?? 1) <= MAX_PROFILE_ID;
 }
@@ -63,6 +65,10 @@ export function createStarRailGachaFiles(
 ) {
   const savedRole = (qq: string, profileId: number) => profiles.savedRole(qq, profileId, "sr");
   const receive = createGachaFileImport({
+    resolveOwner(context) {
+      const scope = starRailBusinessScope(profiles), owner = starRailBusinessOwner(context, profiles);
+      return scope && owner ? { owner, scopeKey: `${scope.realmKey}:${scope.conversationKey}`, signal: scope.signal, verify: scope.verify } : undefined;
+    },
     prefix: "*", gameName: $t("gacha-files.text_a2927891f0"), signal, savedRole, failure: describe,
     async importDocument(input, { qq, profileId, role, verifyProfile }) {
       const incoming = selectStarRailUigf(input, { uid: role.uid,
@@ -86,8 +92,9 @@ export function createStarRailGachaFiles(
     if (!exporting) return;
     const profileId = gameCommandProfileId("sr", exporting[3]);
     if (profileId > MAX_PROFILE_ID) return;
-    const { message_type, user_id, uploadFile } = context;
-    if (typeof user_id !== "number" || !Number.isSafeInteger(user_id) || user_id < 1) {
+    const { message_type, uploadFile } = context;
+    const user_id = starRailBusinessOwner(context, profiles);
+    if (!user_id) {
       return $t("gacha-files.text_2fc6862de2");
     }
     const version = exporting[2] === "v2" ? "v2" : "v4";

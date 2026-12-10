@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -30,7 +31,7 @@ function teamDamageReport(uid: string, command: TeamDamageCommand, team: readonl
 }
 
 interface Context {
-  readonly user_id?: number;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity;
   readonly message_type?: string;
   readonly isDelegated?: boolean;
   readonly privateCredentialSignal?: AbortSignal;
@@ -43,11 +44,11 @@ export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof create
   let running = 0;
   return async function query(context: Context,
     command: TeamDamageCommand) {
-    const transport = context.calculationSignal ?? context.privateCredentialSignal;
+    const transport = starRailBusinessScope(profiles)?.signal ?? context.calculationSignal ?? context.privateCredentialSignal;
     const signal = transport ? AbortSignal.any([lifecycle, transport]) : lifecycle;
     if (signal.aborted) return [];
-    const user = context.user_id;
-    if (context.isDelegated || !Number.isSafeInteger(user) || !user || user < 1 ||
+    const user = starRailBusinessOwner(context, profiles);
+    if (context.isDelegated || !user ||
         (context.message_type !== "private" && context.message_type !== "group")) {
       return $t("team-damage-command.text_cc3df32e08");
     }

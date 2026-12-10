@@ -1,3 +1,4 @@
+import { starRailBusinessScope, starRailBusinessDirectory } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -76,7 +77,9 @@ function transferAvatar(value: unknown): PanelAvatar | undefined {
 export function createStarRailPanelTransfer(profiles: Profiles, lockFile: AcquireRoleArchiveLock, signal: AbortSignal, {
   archiveDirectory, legacy = legacySnapshot, now = Date.now,
 }: { readonly archiveDirectory?: string; readonly legacy?: typeof legacySnapshot; readonly now?: () => number } = {}) {
-  const archive = createStarRailPanelArchive(lockFile, archiveDirectory);
+  const scope = starRailBusinessScope(profiles);
+  const archive = createStarRailPanelArchive(lockFile, scope ? starRailBusinessDirectory(profiles, "panels", "") : archiveDirectory, scope);
+  if (scope) legacy = async () => undefined;
 
   return createPanelTransferCommand("sr", signal, async (qq, profileId, active) => {
     async function owner() {

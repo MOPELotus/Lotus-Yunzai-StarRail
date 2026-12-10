@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -11,7 +12,7 @@ import { gridFightHistoryMax, gridFightText, makeGridFightCard, type GridFightQu
 type Profiles = Pick<ReturnType<typeof createProfileStore>, "requestSelectedContext">;
 type Client = Pick<ReturnType<typeof createProfileHoyoClient>, "fetchStarRailGridFight">;
 type GridContext = {
-  readonly user_id?: number;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity;
   readonly self_id?: number;
   readonly message_type?: string;
   readonly at?: string | number;
@@ -36,12 +37,13 @@ export function createStarRailGridFightQuery(profiles: Profiles, client: Client,
   recentCount = readGridFightRecentCount,
 }: { draw?: Draw; theme?: typeof starRailGachaThemeDirectory; recentCount?: typeof readGridFightRecentCount } = {}) {
   return async function query(context: GridContext, request: GridFightQuery) {
-    const signal = context.privateCredentialSignal ? AbortSignal.any([lifecycle, context.privateCredentialSignal]) : lifecycle;
+    const transport = starRailBusinessScope(profiles)?.signal ?? context.privateCredentialSignal;
+    const signal = transport ? AbortSignal.any([lifecycle, transport]) : lifecycle;
     if (signal.aborted) return [];
-    const user = context.user_id;
+    const user = starRailBusinessOwner(context, profiles);
     if (context.isDelegated || (context.at !== undefined && String(context.at) !== String(context.self_id)) ||
         (context.message_type !== "private" && context.message_type !== "group") ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) {
+        !user) {
       return $t("grid-fight-command.text_438eaecfb7");
     }
     const { profileId } = request;

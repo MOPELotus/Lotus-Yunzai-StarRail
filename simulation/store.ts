@@ -1,3 +1,5 @@
+import { isScopedBusinessIdentity, type GameCommandIdentity } from "../../../lib/scoped-business-identity.ts";
+import { starRailScopedArchiveOptions } from "../business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -11,7 +13,7 @@ import type { CollaborationWarpKind, WarpKind } from "./pools.ts";
 const stateDirectory = fileURLToPath(new URL("../../../data/starrail/simulation/", import.meta.url));
 const states = ["character", "cone", "standard"] as const;
 const collaborationStates = ["collaboration-character", "collaboration-cone"] as const;
-const privateOrGroup = /^(?:private|[1-9]\d*)$/u;
+const privateOrGroup = /^(?:private|conversation_[a-f0-9]{64}|[1-9]\d*)$/u;
 const beijingDayShift = 14_400_000;
 export const warpDayMs = 86_400_000;
 export const warpRetentionDays = 14;
@@ -23,14 +25,14 @@ export function warpStateDirectory() {
   return Bun.env.LOTUS_STAR_RAIL_WARP_STATE_DIR?.trim() || stateDirectory;
 }
 
-export function createWarpArchive(directory: string, lockFile: AcquireRoleArchiveLock) {
+export function createWarpArchive(directory: string, lockFile: AcquireRoleArchiveLock, scope?: GameCommandIdentity) {
   return createRoleJsonArchive(directory, lockFile, {
-    subject: $t("simulation.store.text_739afb8575"), lockSuffix: "warp-lock", maxBytes: 1024 * 1024, rejectNull: true,
+    ...starRailScopedArchiveOptions(scope), subject: $t("simulation.store.text_739afb8575"), lockSuffix: "warp-lock", maxBytes: 1024 * 1024, rejectNull: true,
   });
 }
 
-export async function lockWarpReincarnation(directory: string, qq: string, lock: AcquireRoleArchiveLock) {
-  if (!/^[1-9]\d*$/u.test(qq) || !integer(Number(qq))) throw new TypeError($t("simulation.store.text_48f5997b1c"));
+export async function lockWarpReincarnation(directory: string, qq: string, lock: AcquireRoleArchiveLock, scope?: GameCommandIdentity) {
+  if (scope ? !isScopedBusinessIdentity(scope) || !scope.current() || scope.owner !== qq : !/^[1-9]\d*$/u.test(qq) || !integer(Number(qq))) throw new TypeError($t("simulation.store.text_48f5997b1c"));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const root = join(await realpath(directory), "reincarnation-locks");
   await mkdir(root, { recursive: true, mode: 0o700 });

@@ -1,3 +1,5 @@
+import { isScopedBusinessIdentity, type GameCommandIdentity, type ScopedBusinessIdentity } from "../../../lib/scoped-business-identity.ts";
+import { createHash } from "node:crypto";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -48,6 +50,8 @@ interface WarpContext {
   readonly adapter?: "milky";
   readonly forward?: unknown;
   readonly reply?: (message: Reply, quote?: boolean, options?: ReplyOptions) => unknown;
+  readonly profileOwner?: ScopedBusinessIdentity;
+  readonly message_type?: string;
   readonly user_id?: number;
   readonly group_id?: number;
   readonly isMaster?: boolean;
@@ -69,7 +73,7 @@ function recallResult(message: Reply, seconds: number): CommandReply {
 }
 
 export function createStarRailSimulation({
-  lockFile, signal, directory = warpStateDirectory(),
+  lockFile, signal, directory = warpStateDirectory(), profileScope,
   poolSource = createWarpPoolSource(), now = Date.now, random = Math.random, render = renderWarpCard,
   renderReincarnation = renderWarpReincarnation,
   readIdentityCatalog = readWarpIdentityCatalog, loadAvatar = readWarpAvatar, readIndependentLegacy,
@@ -77,6 +81,7 @@ export function createStarRailSimulation({
   readonly lockFile: AcquireRoleArchiveLock;
   readonly signal: AbortSignal;
   readonly directory?: string;
+  readonly profileScope?: GameCommandIdentity;
   readonly poolSource?: ReturnType<typeof createWarpPoolSource>;
   readonly now?: () => number;
   readonly random?: () => number;
@@ -86,14 +91,16 @@ export function createStarRailSimulation({
   readonly loadAvatar?: typeof readWarpAvatar;
   readonly readIndependentLegacy?: ReadIndependentWarpKey;
 }) {
-  const archive = createWarpArchive(directory, lockFile);
-  const settings = createWarpSettingsStore(lockFile, directory);
-  const independentSettings = createIndependentWarpSettingsStore(lockFile, directory);
-  const drawIndependent = createIndependentWarpDraw(lockFile, directory, readIndependentLegacy, signal);
-  const readPersonalPool = createPersonalWarpPoolReader(directory, lockFile);
+  if (profileScope && !isScopedBusinessIdentity(profileScope)) throw new TypeError("scoped-game-identity-invalid");
+  signal = profileScope ? AbortSignal.any([signal, profileScope.signal]) : signal;
+  const archive = createWarpArchive(directory, lockFile, profileScope);
+  const settings = createWarpSettingsStore(lockFile, directory, profileScope);
+  const independentSettings = createIndependentWarpSettingsStore(lockFile, directory, profileScope);
+  const drawIndependent = createIndependentWarpDraw(lockFile, directory, readIndependentLegacy, signal, profileScope);
+  const readPersonalPool = createPersonalWarpPoolReader(directory, lockFile, profileScope);
 
   return async (message: string, context: WarpContext): Promise<CommandReply | undefined> => {
-    if (signal.aborted) return;
+    if (signal.aborted || (profileScope && !profileScope.current())) return;
     if (help.test(message)) return [
       $t("simulation.commands.text_739afb8575"),
       $t("simulation.commands.text_d7bae78bff"),
@@ -106,12 +113,12 @@ export function createStarRailSimulation({
     const relife = reincarnation.test(message);
     if (!draw && !administration && !relife && !ticketCommand.test(message)) return;
     if (draw && context.isDelegated) return $t("simulation.commands.text_a3c23d995a");
-    if (!integer(context.user_id) || context.user_id === 0) return $t("simulation.commands.text_0a66420010");
+    if (profileScope ? context.profileOwner !== profileScope || !profileScope.current() || context.isDelegated : context.profileOwner !== undefined || !integer(context.user_id) || context.user_id === 0) return $t("simulation.commands.text_0a66420010");
     const user = context.user_id;
-    const qq = String(user);
-    const group = integer(context.group_id) && context.group_id > 0 ? String(context.group_id) : undefined;
+    const qq = profileScope?.owner ?? String(user);
+    const group = profileScope ? context.message_type === "group" ? `conversation_${createHash("sha256").update((profileScope as ScopedBusinessIdentity).conversationKey).digest("hex")}` : undefined : integer(context.group_id) && context.group_id > 0 ? String(context.group_id) : undefined;
     const conversationKey = group ?? "private";
-    const isOwner = () => context.isMaster === true && !context.isDelegated && (!context.isBotMaster || context.isBotMaster(user));
+    const isOwner = () => profileScope ? profileScope.allows("game-settings") && !context.isDelegated : context.isMaster === true && !context.isDelegated && (!context.isBotMaster || context.isBotMaster(user!));
     const time = now();
     const day = warpDay(time);
     try {
@@ -128,7 +135,7 @@ export function createStarRailSimulation({
       signal.throwIfAborted();
       if (relife) {
         if (context.isDelegated) return $t("simulation.commands.text_05627312ed");
-        const gate = await lockWarpReincarnation(directory, qq, lockFile);
+        const gate = await lockWarpReincarnation(directory, qq, lockFile, profileScope);
         try {
           signal.throwIfAborted();
           const account = readWarpAccount(await archive.read(qq, "1"));
@@ -143,13 +150,13 @@ export function createStarRailSimulation({
             ? [...sender.replace(/\p{Cc}/gu, "").trim()].slice(0, 32).join("") : "") || $t("simulation.commands.text_865ee04ffd");
           let png: Uint8Array;
           try {
-            const avatar = await loadAvatar(qq, signal);
+            const avatar = profileScope ? undefined : await loadAvatar(qq, signal);
             signal.throwIfAborted();
-            ({ png } = await renderReincarnation({ name, path, nickname, qq, allegiance, description, avatar,
+            ({ png } = await renderReincarnation({ name, path, nickname, qq: profileScope ? "" : qq, allegiance, description, avatar,
               colors: identityCatalog.colors, inlineImageByteLimit: context.inlineImageByteLimit }));
             if (!png.length) throw new Error($t("simulation.commands.text_43ffe857d2"));
           } catch {
-            if (signal.aborted) return;
+            if (signal.aborted || (profileScope && !profileScope.current())) return;
             const title = $t("simulation.commands.text_9a19896b7b", { "nickname": nickname, "name": name, "value3": path ? ` · ${path}` : "" });
             return description ? $t("simulation.commands.text_104559d799", { "title": title, "description": description }) : title;
           }
@@ -247,16 +254,16 @@ export function createStarRailSimulation({
         }
         return { document: account, result: { pulls, pity: pity.fiveMisses, issued: issued ? allowance : undefined } };
       });
-      if (signal.aborted) return;
+      if (signal.aborted || (profileScope && !profileScope.current())) return;
       if (result.issued && context.reply) {
         await context.reply($t("simulation.commands.text_7d33c08deb", { "special": result.issued.special, "regular": result.issued.regular }));
-        if (signal.aborted) return;
+        if (signal.aborted || (profileScope && !profileScope.current())) return;
       }
       if ("text" in result) {
         if (!result.summary) return result.text;
         if (!context.reply) return recallResult(`${result.text}\n${result.summary}`, allowance.recallSeconds);
         await context.reply(result.text);
-        if (signal.aborted) return;
+        if (signal.aborted || (profileScope && !profileScope.current())) return;
         return recallResult(result.summary, allowance.recallSeconds);
       }
       if (!pool || signal.aborted) return;
@@ -271,7 +278,7 @@ export function createStarRailSimulation({
       const nickname = typeof sourceName === "string" ? [...sourceName.replace(/\p{Cc}/gu, "").trim()].slice(0, 32).join("") : "";
       const nodes: Reply[] = [intro];
       for (let start = 0; start < result.pulls.length; start += 10) {
-        if (signal.aborted) return;
+        if (signal.aborted || (profileScope && !profileScope.current())) return;
         const pulls = result.pulls.slice(start, start + 10);
         try {
           const image = await render({ title: pool.title, nickname: nickname || $t("simulation.commands.text_865ee04ffd"), pity: result.pity, pulls, page: start / 10 + 1,
@@ -281,13 +288,13 @@ export function createStarRailSimulation({
           nodes.push(pulls.map(format).join("\n"));
         }
       }
-      if (signal.aborted) return;
+      if (signal.aborted || (profileScope && !profileScope.current())) return;
       if (nodes.length === 2) return recallResult(typeof nodes[1] === "string" ? `${intro}\n${nodes[1]}` : nodes[1]!, recallSeconds);
       if (context.reply && (!group || nodes.length <= 4)) {
         const options = recallSeconds ? { recallMsg: recallSeconds, recallOriginal: false } as const : undefined;
         for (const [index, node] of nodes.slice(1).entries()) {
           if (index > 0) await pause(500, undefined, { signal });
-          if (signal.aborted) return;
+          if (signal.aborted || (profileScope && !profileScope.current())) return;
           if (options) await context.reply(node, false, options);
           else await context.reply(node);
         }

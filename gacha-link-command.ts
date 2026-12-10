@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -14,7 +15,7 @@ type LinkContext = {
   readonly normalizedMessage: string;
   readonly adapter?: string;
   readonly self_id?: number;
-  readonly user_id?: number;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity;
   readonly message_type?: string;
   readonly isDelegated?: boolean;
   readonly privateCredentialSignal?: AbortSignal;
@@ -52,13 +53,16 @@ export function createStarRailGachaLinkCommand(profiles: Profiles,
     const entry = starRailLinkEntry.exec(text);
     const cancel = text === "取消";
     if (signal.aborted || context.isDelegated || (!entry && !cancel && !isStarRailGachaLinkMessage(text))) return;
-    const { adapter, self_id, user_id, message_type, privateCredentialSignal: connection } = context;
-    if (message_type !== "private" || !connection || connection.aborted || !validId(self_id) || !validId(user_id)) {
+    const { adapter, self_id, message_type } = context;
+    const identity = starRailBusinessScope(profiles);
+    const user_id = starRailBusinessOwner(context, profiles);
+    const connection = identity?.signal ?? context.privateCredentialSignal;
+    if (message_type !== "private" || !connection || connection.aborted || !user_id || (!identity && !validId(self_id))) {
       if (entry) return $t("gacha-link-command.text_84f5292199");
       return;
     }
     const qq = String(user_id);
-    const scope = `${adapter ?? "onebot"}:${self_id}:${qq}`;
+    const scope = identity ? `${identity.realmKey}:${identity.conversationKey}:${qq}` : `${adapter ?? "onebot"}:${self_id}:${qq}`;
     if (entry) {
       const profileId = gameCommandProfileId("sr", entry[1]);
       if (profileId > MAX_PROFILE_ID) return $t("gacha-link-command.text_68901e8078", { "MAX_PROFILE_ID": MAX_PROFILE_ID });

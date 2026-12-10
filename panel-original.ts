@@ -1,3 +1,6 @@
+import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import { protocolConversationKey } from "../../lib/adapters/optional-protocol.ts";
+import type { ProtocolDeliveredReceipt, MessageEvent } from "../../lib/messages.ts";
 import { delegatedPanelOriginalGrant, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
@@ -13,6 +16,8 @@ const capacity = 1024;
 const configRoot = new URL("../../", import.meta.url);
 type Context = DelegatedPanelOriginalContext & Partial<Pick<MessageFallbackContext, "self_id" | "user_id" | "group_id" | "isDelegated" |
   "reply_id" | "message" | "lookupReply" | "privateCredentialSignal" | "groupOriginalSignal" | "inlineImageByteLimit" | "isBotMaster">> & {
+    readonly profileOwner?: ScopedBusinessIdentity;
+    readonly protocolMessage?: MessageEvent["protocolMessage"];
     readonly adapter?: string;
     readonly message_type?: string;
   };
@@ -29,7 +34,18 @@ function positive(value: number | undefined): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
+function opaqueSession(context: Context) {
+  const scope = context.profileOwner, message = context.protocolMessage;
+  if (!isScopedBusinessIdentity(scope) || !scope.current() || context.isDelegated || !message ||
+      protocolConversationKey(message) !== scope.conversationKey) return;
+  return { scope, message };
+}
 function key(context: Context, id: string | number | undefined) {
+  if (context.profileOwner !== undefined) {
+    const session = opaqueSession(context);
+    if (!session || typeof id !== "string" || !id.length || id.length > 4096) return;
+    return JSON.stringify(["starrail-panel-original", session.scope.realmKey, session.scope.owner, session.scope.conversationKey, session.message.actor, id]);
+  }
   const grant = delegatedPanelOriginalGrant(context);
   const { adapter = "onebot", self_id: bot, message_type: chat, group_id: group } = context;
   const user = grant?.actor ?? context.user_id;
@@ -79,35 +95,43 @@ export function createStarRailPanelOriginals(profiles: Pick<ReturnType<typeof cr
   }
 
   return {
-    async delivered(context: Context, confirmed: number, binding: Binding, photo: StarRailPanelPhoto) {
-      const location = key(context, confirmed);
-      if (!location || lifecycle.aborted || String(context.user_id) !== binding.qq || !isStarRailPanelPhoto(photo)) return;
+    async delivered(context: Context, confirmed: number | ProtocolDeliveredReceipt, binding: Binding, photo: StarRailPanelPhoto) {
+      const session = context.profileOwner !== undefined ? opaqueSession(context) : undefined;
+      if (context.profileOwner !== undefined && (!session || typeof confirmed !== "object" ||
+          confirmed.conversationKey !== session.scope.conversationKey || protocolConversationKey(confirmed) !== session.scope.conversationKey ||
+          confirmed.actor !== session.message.actor || session.scope.store !== profiles)) return;
+      const location = key(context, typeof confirmed === "object" ? confirmed.id : confirmed);
+      const owner = session?.scope.owner ?? String(context.user_id);
+      if (!location || lifecycle.aborted || owner !== binding.qq || !isStarRailPanelPhoto(photo)) return;
       const grant = delegatedPanelOriginalGrant(context);
       const receipt = { ...(grant && { delegatedActor: grant.actor }), binding, photo, expiresAt: now() + lifetime * 1000 };
       remember(location, receipt);
       await storage?.set(location, JSON.stringify(receipt), lifetime).catch(() => undefined);
     },
     async reply(context: Context): Promise<CommandReply | undefined> {
-      const session = context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal;
-      if (context.isDelegated || !session || session.aborted || lifecycle.aborted || !context.lookupReply) return;
+      const opaque = context.profileOwner !== undefined ? opaqueSession(context) : undefined;
+      if (context.profileOwner !== undefined && (!opaque || opaque.scope.store !== profiles)) return;
+      const session = opaque?.scope.signal ?? (context.message_type === "group" ? context.groupOriginalSignal : context.privateCredentialSignal);
+      if (context.isDelegated || !session || session.aborted || lifecycle.aborted || (!opaque && !context.lookupReply)) return;
       const active = AbortSignal.any([lifecycle, session]);
-      const location = key(context, context.reply_id);
+      const location = key(context, opaque?.message.replyTo ?? context.reply_id);
       const references = Array.isArray(context.message) ? context.message.filter(part => part.type === "reply") : [];
-      if (!location || references.length !== 1 || String(references[0]?.id) !== String(context.reply_id)) return;
+      if (!location || (!opaque && (references.length !== 1 || String(references[0]?.id) !== String(context.reply_id)))) return;
       try {
         const receipt = await receive(location);
-        if (!receipt || active.aborted || String(receipt.delegatedActor ?? receipt.binding.qq) !== String(context.user_id)) return;
-        const quote = await context.lookupReply();
-        if (!quote || quote.user_id !== context.self_id || quote.message.filter(part => part.type === "image").length !== 1) return;
+        if (!receipt || active.aborted || String(receipt.delegatedActor ?? receipt.binding.qq) !== (opaque?.scope.owner ?? String(context.user_id))) return;
+        const quote = !opaque ? await context.lookupReply!() : undefined;
+        if (!opaque && (!quote || quote.user_id !== context.self_id || quote.message.filter(part => part.type === "image").length !== 1)) return;
         const config = await readStarRailOriginalSettings(root);
-        if (!config.starrailOriginalEnabled && context.isBotMaster?.(context.user_id!) !== true) return $t("panel-original.text_b4da83e66b");
+        if (!config.starrailOriginalEnabled && (opaque ? !opaque.scope.allows("game-settings") : context.isBotMaster?.(context.user_id!) !== true)) return $t("panel-original.text_b4da83e66b");
         const { binding } = receipt;
         async function stillOwned() {
           active.throwIfAborted();
+          if (opaque) await opaque.scope.verify();
           const role = await profiles.savedRole(binding.qq, binding.profileId, "sr");
           const account = await profiles.requestContext(binding.qq, binding.profileId, "sr");
           const owner = starRailTraceOwner(account, role);
-          return !active.aborted && owner && matchesStarRailTraceOwner(owner, binding);
+          return !active.aborted && (!opaque || opaque.scope.current()) && owner && matchesStarRailTraceOwner(owner, binding);
         }
         if (!await stillOwned()) return;
         const file = await readPicture(receipt.photo, active);

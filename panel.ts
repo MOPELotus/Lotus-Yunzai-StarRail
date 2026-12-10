@@ -1,3 +1,7 @@
+import { pathToFileURL } from "node:url";
+import { replyConfirmationOptions } from "../../lib/reply-confirmation.ts";
+import { starRailBusinessScope, starRailBusinessDirectory, starRailScopedArchiveOptions, starRailBusinessOwnContext } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createStarRailCurrentFormCache, starRailFormPair, chooseStarRailForm } from "./panel-current-form.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
@@ -20,7 +24,7 @@ import { changePanelCoreSkills } from "./panel-skill-preview.ts";
 import { changePanelNamedCone } from "./panel-cone-preview.ts";
 import { changePanelSuperimposition, replacePanelEquipment } from "./panel-equipment.ts";
 import { panelExportFile } from "./panel-file.ts";
-import { legacySnapshot } from "./panel-legacy.ts";
+import { legacySnapshot as loadLegacySnapshot } from "./panel-legacy.ts";
 import { createStarRailPanelArchive, discardedStarRailPanel, panelDiscardedAt, retainPanelDiscardBoundary } from "./panel-discard.ts";
 import { applyStarRailTraces, confirmedStarRailTraces, matchesStarRailTraceOwner, readStarRailTraceArchive,
   starRailTraceOwner, type StarRailTraceOwner } from "./panel-trace-refresh.ts";
@@ -75,14 +79,15 @@ export function managedSnapshot(uid: string, raw: unknown, showcase = false, all
   return stored as unknown as PanelSnapshot;
 }
 
-export function createStarRailPersonalPanelReader(lock: AcquireRoleArchiveLock, archiveDirectory?: string) {
-  const store = createStarRailPanelArchive(lock, archiveDirectory);
-  const traces = createRoleJsonArchive(traceDirectory, lock, { subject: $t("panel.text_86266aa7b7"), lockSuffix: "traces", maxBytes: 128 * 1024, rejectNull: true });
+export function createStarRailPersonalPanelReader(lock: AcquireRoleArchiveLock, archiveDirectory?: string,
+  options: { readonly traceDirectory?: string; readonly allowLegacy?: boolean; readonly profileScope?: GameCommandIdentity } = {}) {
+  const store = createStarRailPanelArchive(lock, archiveDirectory, options.profileScope);
+  const traces = createRoleJsonArchive(options.traceDirectory ?? traceDirectory, lock, { ...starRailScopedArchiveOptions(options.profileScope), subject: $t("panel.text_86266aa7b7"), lockSuffix: "traces", maxBytes: 128 * 1024, rejectNull: true });
   return async (qq: string, uid: string, owner?: StarRailTraceOwner) => {
     const saved = await store.read(qq, uid);
     const managed = managedSnapshot(uid, saved, false, true);
     const discardedAt = panelDiscardedAt(saved);
-    const snapshot = managed?.avatars.length ? managed : discardedAt ? undefined : (await legacySnapshot(uid))?.snapshot;
+    const snapshot = managed?.avatars.length ? managed : discardedAt ? undefined : (options.allowLegacy === false ? undefined : await loadLegacySnapshot(uid))?.snapshot;
     if (!snapshot) return;
     if (!owner || owner.qq !== qq || owner.uid !== uid) {
       if (panelDiscardedAt(await store.read(qq, uid)) === discardedAt) return snapshot;
@@ -100,10 +105,16 @@ export function createStarRailPanel(
   archiveDirectory?: string, extremeSampleFile = bundledExtremePanel, showcaseArchiveDirectory = showcaseDirectory,
   { qFace = true } = {},
 ) {
-  const store = createStarRailPanelArchive(lock, archiveDirectory);
-  const showcases = createRoleJsonArchive(showcaseArchiveDirectory, lock, { subject: $t("panel.text_2d34c03b5f"), lockSuffix: "showcase", maxBytes, rejectNull: true });
-  const traces = createRoleJsonArchive(traceDirectory, lock, { subject: $t("panel.text_86266aa7b7"), lockSuffix: "traces", maxBytes: 128 * 1024, rejectNull: true });
-  const originals = createStarRailPanelOriginals(profiles, signal, { storage: {
+  const scope = starRailBusinessScope(profiles);
+  const settingsRoot = scope ? pathToFileURL(starRailBusinessDirectory(profiles, "configuration", "") + "/") : configRoot;
+  const privateTraceDirectory = starRailBusinessDirectory(profiles, "traces", traceDirectory);
+  const panelDirectory = scope ? starRailBusinessDirectory(profiles, "panels", "") : archiveDirectory;
+  showcaseArchiveDirectory = starRailBusinessDirectory(profiles, "showcase-panels", showcaseArchiveDirectory);
+  const legacySnapshot: typeof loadLegacySnapshot = (...args) => scope && args[1] !== bundledExtremePanel ? Promise.resolve(undefined) : loadLegacySnapshot(...args);
+  const store = createStarRailPanelArchive(lock, panelDirectory, scope);
+  const showcases = createRoleJsonArchive(showcaseArchiveDirectory, lock, { ...starRailScopedArchiveOptions(scope), subject: $t("panel.text_2d34c03b5f"), lockSuffix: "showcase", maxBytes, rejectNull: true });
+  const traces = createRoleJsonArchive(privateTraceDirectory, lock, { ...starRailScopedArchiveOptions(scope), subject: $t("panel.text_86266aa7b7"), lockSuffix: "traces", maxBytes: 128 * 1024, rejectNull: true });
+  const originals = createStarRailPanelOriginals(profiles, signal, { root: settingsRoot, storage: scope ? undefined : {
     async get(key) { return globalThis.redis?.get(key); },
     async set(key, value, seconds) { return globalThis.redis?.set(key, value, { EX: seconds }); },
   } });
@@ -200,7 +211,7 @@ export function createStarRailPanel(
   };
 
   async function query(qq: string, command: PanelCommand,
-    context?: StarRailGroupRankContext & Pick<MessageEvent, "uploadFile" | "privateCredentialSignal"> & {
+    context?: StarRailGroupRankContext & Pick<MessageEvent, "profileOwner" | "protocolMessage" | "uploadFile" | "privateCredentialSignal"> & {
       readonly offerLegacyPanelRecovery?: LegacyPanelRecoveryOffer;
       readonly reply?: (message: string, quote?: boolean, options?: ReplyOptions) => unknown;
     }) {
@@ -209,7 +220,7 @@ export function createStarRailPanel(
     const uploadFile = context?.uploadFile;
     if (profileId < 1 || profileId > MAX_PROFILE_ID) return $t("panel.text_68901e8078", { "MAX_PROFILE_ID": MAX_PROFILE_ID });
     if (type === "discard") {
-      if (context?.isDelegated || context?.user_id?.toString() !== qq ||
+      if (!context || context.isDelegated || !starRailBusinessOwnContext(context, qq) ||
           (context.message_type !== "private" && context.message_type !== "group")) return $t("panel.text_5df4b85862");
       const target = "uid" in command ? command.uid : undefined;
       try {
@@ -243,16 +254,16 @@ export function createStarRailPanel(
     if (type === "refresh-traces" && context?.isDelegated) return $t("panel.text_66515e6b90");
     if ((type === "reload" || type === "showcase") && context?.isDelegated) return $t("panel.text_75d2c1bcc8");
     if (type === "export") {
-      const group = context?.message_type === "group";
+      const group = context?.message_type !== "private";
       if (group && !command.share) {
         return $t("panel.text_9786b04902", { "profileId": profileId, "value2": profileId });
       }
-      if (context?.isDelegated || (context?.message_type !== "private" && (!group || !context.group_id || !context.self_id ||
+      if (!context || context.isDelegated || (!scope && context.message_type !== "private" && (!group || !context.group_id || !context.self_id ||
           (context.adapter !== undefined && context.adapter !== "onebot" && context.adapter !== "milky")))) return $t("panel.text_9040b03d92");
       if (!uploadFile) return $t("panel.text_f141e670ab");
     }
     const recover = type === "update" && context?.message_type === "private" && !context.isDelegated &&
-      context.user_id?.toString() === qq ? context.offerLegacyPanelRecovery : undefined;
+      starRailBusinessOwnContext(context, qq) ? context.offerLegacyPanelRecovery : undefined;
     async function offerRecovery(uid: string) {
       if (!recover || signal.aborted) return;
       async function isEmpty() {
@@ -311,7 +322,7 @@ export function createStarRailPanel(
       const groupPanel = type === "relics" || (type === "detail" && !explicitUid && !("equipment" in command));
       const registerList = !explicitUid && (type === "list" || type === "update" || type === "reload" ||
         (type === "showcase" && !command.name));
-      const observedAt = (groupPanel || registerList) && account && context?.user_id?.toString() === qq && await groupRank?.allows(context) ? Date.now() : undefined;
+      const observedAt = (groupPanel || registerList) && account && starRailBusinessOwnContext(context, qq) && await groupRank?.allows(context) ? Date.now() : undefined;
       const key = `${qq}:${uid}`;
       const initialPanel = await store.read(qq, uid);
       const discardedAt = panelDiscardedAt(initialPanel);
@@ -404,7 +415,7 @@ export function createStarRailPanel(
       }
 
       const canUsePublicFallback = !discardedAt && (!explicitUid || type === "reload") && !context?.isDelegated && context?.reply &&
-        context.user_id?.toString() === qq && (context.message_type === "private" || context.message_type === "group");
+        starRailBusinessOwnContext(context, qq) && (context.message_type === "private" || context.message_type === "group");
       let publicFallback = Boolean(canUsePublicFallback && !snapshot?.avatars.length && (type === "list" || type === "reload"));
       if (canUsePublicFallback && namedPanel) {
         preloadedTheme = await readTheme();
@@ -414,14 +425,14 @@ export function createStarRailPanel(
         publicFallback = !hasForm && !findPanelAvatar(snapshot?.avatars ?? [], name, preloadedTheme) && Boolean(requested);
       }
       if (type === "showcase" || publicFallback) {
-        if (publicFallback) fallbackSession = context?.message_type === "group" ? context.groupActivitySignal : context?.privateCredentialSignal;
+        if (publicFallback) fallbackSession = scope?.signal ?? (context?.message_type === "group" ? context.groupActivitySignal : context?.privateCredentialSignal);
         const showcaseSignal = fallbackSession ? AbortSignal.any([signal, fallbackSession]) : signal;
         await verify();
         const bound = await profiles.savedRole(qq, profileId, "sr");
         if (bound.uid !== uid || bound.region !== role.region || bound.gameBiz !== role.gameBiz) {
           return $t("panel.text_3580284441");
         }
-        const target = showcaseTarget(bound, await readShowcaseServer());
+        const target = showcaseTarget(bound, await readShowcaseServer(settingsRoot));
         const refreshKey = `showcase:${key}`;
         if (refreshing.has(refreshKey)) return $t("panel.text_8ec0abf712");
         refreshing.add(refreshKey);
@@ -439,7 +450,7 @@ export function createStarRailPanel(
               const notice = $t("panel.text_c42026396b", { "absent": absent, "value2": showcaseProviderNames[target.provider] });
               let confirmed = false;
               const accepted = await Promise.resolve().then(() =>
-                context?.reply?.(notice, false, { onDelivered() { confirmed = true; } })).catch(() => false);
+                context?.reply?.(notice, false, replyConfirmationOptions(context, () => { confirmed = true; }))).catch(() => false);
               if (accepted !== true || !confirmed) return $t("panel.text_6073c50cbc", { "value1": profileId === 1 ? "" : profileId });
             }
             await verify();
@@ -470,12 +481,12 @@ export function createStarRailPanel(
         }
         return $t("panel.text_86eb29d272", { "uid": uid, "value2": profileId === 1 ? "" : profileId });
       }
-      if (registerList && observedAt !== undefined && groupRank && context?.user_id?.toString() === qq &&
+      if (registerList && observedAt !== undefined && groupRank && context && starRailBusinessOwnContext(context, qq) &&
           snapshot.avatars.some(avatar => !["customize", "change", "share"].includes(avatar.legacy?.source ?? ""))) {
         await groupRank.register(context, profileId, role, observedAt, verify).catch(() => undefined);
         await verify();
       }
-      if (account && context?.user_id?.toString() === qq && !context.isDelegated &&
+      if (account && context && starRailBusinessOwnContext(context, qq) && !context.isDelegated &&
           (type === "detail" || type === "damage" || type === "export" || type === "practice") && (snapshot.source === "legacy" || snapshot.source === "miyoushe" || snapshot.source === "hoyolab")) {
         const selectedRole = await profiles.savedRole(qq, profileId, "sr").catch(() => undefined);
         const owner = selectedRole && starRailTraceOwner(account, selectedRole);
@@ -674,7 +685,7 @@ export function createStarRailPanel(
           if (!equipmentRows) return $t("panel.text_cf23424484", { "name": selected.name });
           equipmentLabel = labels.join(" · ");
           if (type !== "relics" && equipmentMetadata && hasPersonalDamage(selected.id)) {
-            const display = await readPanelTrialDisplay(configRoot);
+            const display = await readPanelTrialDisplay(settingsRoot);
             const originalMetadata = display.showDifference ? await readPanelDamageMetadata(selected, theme) : undefined;
             await verify();
             const result = readStarRailPersonalDamage(temporary, equipmentMetadata,
@@ -750,7 +761,7 @@ export function createStarRailPanel(
       }
       await verify();
       if (images.length === 1) {
-        if (observedAt !== undefined && groupRank && context && context.user_id?.toString() === qq && selected &&
+        if (observedAt !== undefined && groupRank && context && starRailBusinessOwnContext(context, qq) && selected &&
             relicScore?.incomplete === 0 && relicScore.mark && relicScore.markClass) {
           await groupRank.observe(context, profileId, role, {
             characterId: selected.id, score: Number(relicScore.mark), grade: relicScore.markClass, observedAt,
@@ -760,7 +771,13 @@ export function createStarRailPanel(
         const model = models[0];
         const photo = model && "original" in model ? model.original : undefined;
         const owner = type === "detail" && account ? starRailTraceOwner(account, role) : undefined;
-        if (context?.self_id && context.user_id?.toString() === qq && photo && owner) {
+        if (scope && context && starRailBusinessOwnContext(context, qq) && photo && owner) {
+          return { type: "protocol-delivery" as const, message: images[0]!, async onDelivered(confirmed: import("../../lib/messages.ts").ProtocolDeliveredReceipt) {
+            await verify();
+            await originals.delivered(context, confirmed, { ...owner, profileId }, photo);
+          } };
+        }
+        if (context?.self_id && starRailBusinessOwnContext(context, qq) && photo && owner) {
           return { type: "delivery" as const, message: images[0]!, async onDelivered(confirmed: number) {
             await verify();
             await originals.delivered(context, confirmed, { ...owner, profileId }, photo);

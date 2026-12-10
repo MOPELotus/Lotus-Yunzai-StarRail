@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -26,7 +27,7 @@ export function makeStarRailOnlineCard(role: GameRole, recoveries: readonly Star
 }
 
 interface Context {
-  readonly user_id?: number;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity;
   readonly message_type?: string;
   readonly isDelegated?: boolean;
   readonly privateCredentialSignal?: AbortSignal;
@@ -37,11 +38,12 @@ export function createStarRailOnlineQuery(profiles: ReturnType<typeof createProf
   client: ReturnType<typeof createProfileHoyoClient>, lifecycle: AbortSignal) {
   const changed = $t("online-command.text_f8591d14d8");
   return async function query(context: Context, profileId: number) {
-    const signal = context.privateCredentialSignal ? AbortSignal.any([lifecycle, context.privateCredentialSignal]) : lifecycle;
+    const transport = starRailBusinessScope(profiles)?.signal ?? context.privateCredentialSignal;
+    const signal = transport ? AbortSignal.any([lifecycle, transport]) : lifecycle;
     if (signal.aborted) return [];
-    const user = context.user_id;
+    const user = starRailBusinessOwner(context, profiles);
     if ((context.message_type !== "private" && context.message_type !== "group") || context.isDelegated ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) return $t("online-command.text_ed7b06a749");
+        !user) return $t("online-command.text_ed7b06a749");
     if (profileId < 1 || profileId > MAX_PROFILE_ID) return $t("online-command.text_68901e8078", { "MAX_PROFILE_ID": MAX_PROFILE_ID });
     try {
       const qq = String(user);

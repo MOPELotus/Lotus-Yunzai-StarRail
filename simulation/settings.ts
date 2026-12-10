@@ -1,3 +1,5 @@
+import { type GameCommandIdentity } from "../../../lib/scoped-business-identity.ts";
+import { starRailScopedArchiveOptions } from "../business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -68,7 +70,7 @@ export function parseWarpSettings(raw: unknown): WarpSettings {
   const inputGroups = Object.entries(record(rawGroups));
   if (inputGroups.length > 2048) invalid();
   for (const [group, value] of inputGroups) {
-    if (!/^[1-9]\d*$/u.test(group) || !integer(Number(group))) invalid();
+    if (!/^conversation_[a-f0-9]{64}$/u.test(group) && (!/^[1-9]\d*$/u.test(group) || !integer(Number(group)))) invalid();
     groups[group] = allowance(value, false);
   }
   const { characterFive, characterFour, coneFive, coneFour, featuredFive } = record(rawRates);
@@ -86,9 +88,9 @@ export function parseWarpSettings(raw: unknown): WarpSettings {
     rates: { characterFive, characterFour, coneFive, coneFour, featuredFive } };
 }
 
-const id = { qq: "1", uid: "1" } as const;
-export function createWarpSettingsStore(lock: AcquireRoleArchiveLock, directory = warpStateDirectory()) {
-  const archive = createRoleJsonArchive(join(directory, "settings"), lock, {
+export function createWarpSettingsStore(lock: AcquireRoleArchiveLock, directory = warpStateDirectory(), scope?: GameCommandIdentity) {
+  const id = { qq: scope?.owner ?? "1", uid: "1" };
+  const archive = createRoleJsonArchive(join(directory, "settings"), lock, { ...starRailScopedArchiveOptions(scope),
     subject: $t("simulation.settings.text_071b2e76e9"), lockSuffix: "warp-settings", maxBytes: 512 * 1024, rejectNull: true,
   });
   const decode = (raw: unknown) => raw === null ? defaultWarpSettings() : parseWarpSettings(raw);

@@ -1,3 +1,4 @@
+import { isStarRailBusinessOwnerKey } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -164,7 +165,7 @@ export function mergeStarRailGachaHistory(
   { qq, profileId }: { readonly qq: string; readonly profileId: number },
   updatedAt: Date,
 ) {
-  if (!/^[1-9]\d*$/u.test(qq) || !/^[1-9]\d*$/u.test(latest.uid) ||
+  if (!isStarRailBusinessOwnerKey(qq) || !/^[1-9]\d*$/u.test(latest.uid) ||
       (latest.region !== "prod_gf_cn" && latest.region !== "prod_qd_cn") ||
       !Number.isInteger(profileId) || profileId < 1 || profileId > 255) {
     throw new TypeError($t("gacha-history.text_211ebe0eaf"));

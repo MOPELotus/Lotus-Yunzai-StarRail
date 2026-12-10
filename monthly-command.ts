@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -19,7 +20,7 @@ type Archive = ReturnType<typeof createStarRailMonthlyArchive>;
 type Period = ReturnType<typeof starRailRecentPeriods>[number];
 
 interface MonthlyContext {
-  readonly user_id?: number;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity;
   readonly self_id?: number;
   readonly message_type?: string;
   readonly isDelegated?: boolean;
@@ -82,11 +83,13 @@ export function createStarRailMonthlyQuery(profiles: Profiles, client: Client, l
   let running = false;
 
   return async function query(input: MonthlyInput, context: MonthlyContext) {
-    const signal = context.privateCredentialSignal ? AbortSignal.any([lifecycle, context.privateCredentialSignal]) : lifecycle;
+    const transport = starRailBusinessScope(profiles)?.signal ?? context.privateCredentialSignal;
+    const signal = transport ? AbortSignal.any([lifecycle, transport]) : lifecycle;
     if (signal.aborted) return [];
-    const { user_id: user, self_id: self, message_type: scene, message } = context;
+    const { self_id: self, message_type: scene, message } = context;
+    const user = starRailBusinessOwner(context, profiles);
     if (context.isDelegated || (scene !== "private" && scene !== "group") || !user ||
-        !Number.isSafeInteger(user) || user < 1 || user === self ||
+        user === String(self) ||
         (Array.isArray(message) && message.some(part => part.type === "at" && String(part.qq) !== String(self)))) {
       return $t("monthly-command.text_1beae0104e");
     }
@@ -97,7 +100,7 @@ export function createStarRailMonthlyQuery(profiles: Profiles, client: Client, l
     const qq = String(user);
 
     if (input.type === "task") {
-      const authorized = () => context.isBotMaster ? context.isBotMaster(user) : context.isMaster === true;
+      const authorized = () => { const scope = starRailBusinessScope(profiles); return scope ? scope.allows("game-settings") : context.user_id !== undefined && context.isBotMaster ? context.isBotMaster(context.user_id) : context.isMaster === true; };
       if (!authorized()) return $t("monthly-command.text_6dd6ffd8f1");
       if (running) return $t("monthly-command.text_12251e9506");
       const guard = () => {

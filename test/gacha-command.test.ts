@@ -17,7 +17,7 @@ test("star rail routes unbranded gacha queries and help through the gacha featur
   }
   const help = "#星铁抽卡帮助";
   expect(await fallbackFeatures(context(help))).toEqual(["[gacha] 抽卡记录"]);
-  expect(await fallback(help, context(help))).toContain("*版本统计");
+  expect(await fallback(help, context(help))).toContain("https://www.lotusshared.cn/yunzai/");
 });
 
 test("旧跃迁和导出别名沿用本人档案、范围和群聊发送确认", async () => {

@@ -1,3 +1,5 @@
+import { type GameCommandIdentity } from "../../../lib/scoped-business-identity.ts";
+import { starRailScopedArchiveOptions } from "../business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -80,9 +82,9 @@ export function pickPersonalPhase(phases: readonly LegacyPersonalPhase[], at: nu
   return upcoming ?? phases.at(-1);
 }
 
-export function createPersonalWarpPoolReader(directory: string, lockFile: AcquireRoleArchiveLock) {
+export function createPersonalWarpPoolReader(directory: string, lockFile: AcquireRoleArchiveLock, scope?: GameCommandIdentity) {
   const archive = createRoleJsonArchive(join(directory, personalWarpPoolFolder), lockFile,
-    { subject: $t("simulation.personal-pools.text_f20d87a853"), lockSuffix: "personal-warp-pool", maxBytes: personalWarpPoolFileLimit, rejectNull: true });
+    { ...starRailScopedArchiveOptions(scope), subject: $t("simulation.personal-pools.text_f20d87a853"), lockSuffix: "personal-warp-pool", maxBytes: personalWarpPoolFileLimit, rejectNull: true });
   return async (qq: string, at: number) => {
     const value = await archive.read(qq, "1");
     if (value === null) return;

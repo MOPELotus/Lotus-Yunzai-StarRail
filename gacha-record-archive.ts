@@ -1,3 +1,5 @@
+import { isStarRailBusinessOwnerKey, starRailScopedArchiveOptions } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -51,7 +53,7 @@ function missing(error: unknown): boolean {
 }
 
 function checkIdentity({ qq, uid }: Identity) {
-  if (typeof qq !== "string" || typeof uid !== "string" || !accountId.test(qq) || !accountId.test(uid)) {
+  if (typeof qq !== "string" || typeof uid !== "string" || !isStarRailBusinessOwnerKey(qq) || !accountId.test(uid)) {
     throw new TypeError($t("gacha-record-archive.text_76d6232bee"));
   }
 }
@@ -221,12 +223,13 @@ export function createStarRailGachaRecordArchive({ directory, legacyDirectory, l
   readonly directory: string;
   readonly legacyDirectory: string;
   readonly legacyBackupDirectory?: string;
-}, acquireLock: AcquireRoleArchiveLock) {
+}, acquireLock: AcquireRoleArchiveLock, scope?: GameCommandIdentity) {
   const managed = createRoleJsonArchive(directory, acquireLock, {
-    subject, lockSuffix: "lotus-gacha-rows", maxBytes: maxArchiveBytes, rejectNull: true,
+    subject, lockSuffix: "lotus-gacha-rows", maxBytes: maxArchiveBytes, rejectNull: true, ...starRailScopedArchiveOptions(scope),
   });
 
   async function existingLegacy(identity: Identity, options: LegacyOptions): Promise<StarRailGachaArchiveRead> {
+    if (scope?.kind === "qqbot") return { status: "unavailable", reason: "missing" };
     try {
       const segments = [identity.qq, identity.uid];
       const live = await readLegacy(legacyDirectory, "legacy", segments, identity.uid, options);
@@ -253,7 +256,7 @@ export function createStarRailGachaRecordArchive({ directory, legacyDirectory, l
       const saved = await managed.read(identity.qq, identity.uid);
       if (saved === null) throw new Error($t("gacha-record-archive.text_ed7d2aec24"));
       const modern = convertStarRailUigfTimezone(decodeManaged(saved, identity), legacyTimezone);
-      const local = await readLegacy(legacyDirectory, "legacy", [identity.qq, identity.uid], identity.uid, { legacyTimezone });
+      const local: StarRailGachaArchiveRead = scope?.kind === "qqbot" ? { status: "unavailable", reason: "missing" } : await readLegacy(legacyDirectory, "legacy", [identity.qq, identity.uid], identity.uid, { legacyTimezone });
       if (local.status === "unavailable" && local.reason === "mirror") {
         throw new Error($t("gacha-record-archive.text_52ceb5e573"));
       }

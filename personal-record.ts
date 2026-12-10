@@ -1,3 +1,4 @@
+import { starRailBusinessOwner, starRailBusinessScope } from "./business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -80,7 +81,7 @@ export function starRailPersonalRecordText(record: StarRailPersonalRecord) {
 type Profiles = Pick<ReturnType<typeof createProfileStore>, "requestSelectedContext">;
 type Client = Pick<ReturnType<typeof createProfileHoyoClient>, "fetchStarRailPersonalRecord">;
 type Context = {
-  readonly user_id?: number; readonly self_id?: number; readonly message_type?: string;
+  readonly user_id?: number; readonly profileOwner?: import("../../lib/scoped-business-identity.ts").ScopedBusinessIdentity; readonly self_id?: number; readonly message_type?: string;
   readonly at?: number | string; readonly isDelegated?: boolean; readonly privateCredentialSignal?: AbortSignal;
   readonly inlineImageByteLimit?: number;
 };
@@ -91,12 +92,13 @@ const oneBotLimit = Math.floor((96 * 1024 * 1024 - 4096) / 4) * 3;
 
 export function createStarRailPersonalRecordQuery(profiles: Profiles, client: Client, lifecycle: AbortSignal, draw: Draw = renderStarRailPersonalRecord) {
   return async (context: Context, { profileId }: { readonly profileId: number }) => {
-    const signal = context.privateCredentialSignal ? AbortSignal.any([lifecycle, context.privateCredentialSignal]) : lifecycle;
+    const transport = starRailBusinessScope(profiles)?.signal ?? context.privateCredentialSignal;
+    const signal = transport ? AbortSignal.any([lifecycle, transport]) : lifecycle;
     if (signal.aborted) return [];
-    const user = context.user_id;
+    const user = starRailBusinessOwner(context, profiles);
     if (context.isDelegated || (context.message_type !== "group" && context.message_type !== "private") ||
         (context.at !== undefined && String(context.at) !== String(context.self_id)) ||
-        typeof user !== "number" || !Number.isSafeInteger(user) || user < 1) return $t("personal-record.text_f9570b1529");
+        !user) return $t("personal-record.text_f9570b1529");
     if (!Number.isInteger(profileId) || profileId < 1 || profileId > MAX_PROFILE_ID) return $t("personal-record.text_68901e8078", { "MAX_PROFILE_ID": MAX_PROFILE_ID });
     const qq = String(user);
     try {

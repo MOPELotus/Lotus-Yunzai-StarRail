@@ -1,3 +1,5 @@
+import { starRailScopedArchiveOptions } from "./business-identity.ts";
+import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -7,10 +9,10 @@ import { createRoleJsonArchive, type AcquireRoleArchiveLock } from "@lotus-yunza
 import { mergeStarRailGachaHistory, type StarRailGachaSnapshot } from "./gacha-history.ts";
 
 export function createStarRailGachaHistoryStore(directory: string, acquireLock: AcquireRoleArchiveLock,
-  legacyDirectories: readonly string[] = [],
+  legacyDirectories: readonly string[] = [], scope?: GameCommandIdentity,
 ) {
-  const files = createRoleJsonArchive(directory, acquireLock, { subject: $t("gacha-store.text_08166522f3"), lockSuffix: "lotus-gacha" });
-  const sourcePaths = new Set(legacyDirectories.map(path => resolve(path)));
+  const files = createRoleJsonArchive(directory, acquireLock, { subject: $t("gacha-store.text_08166522f3"), lockSuffix: "lotus-gacha", ...starRailScopedArchiveOptions(scope) });
+  const sourcePaths = new Set((scope?.kind === "qqbot" ? [] : legacyDirectories).map(path => resolve(path)));
   sourcePaths.delete(resolve(directory));
   const sources = [...sourcePaths].map(path => createRoleJsonArchive(path, acquireLock, {
     subject: $t("gacha-store.text_0004a01f4a"), lockSuffix: "lotus-gacha", maxBytes: 32 * 1024 * 1024, rejectNull: true,
