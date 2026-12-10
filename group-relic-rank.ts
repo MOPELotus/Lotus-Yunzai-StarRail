@@ -1,3 +1,6 @@
+import { createScopedStarRailGroupRank } from "./scoped-group-rank.ts";
+import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
+import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { groupRankPageSize, renderRankPages } from "../../lib/rank-pages.ts";
 import type { OfficialGroupPanels } from "../../lib/group-panel-accounts.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
@@ -23,6 +26,7 @@ import { findStarRailRankCharacter } from "./rank-statistics.ts";
 import { starRailRelicAffixScores } from "./relic-score.ts";
 
 export interface StarRailGroupRankContext {
+  readonly profileOwner?: ScopedBusinessIdentity;
   readonly reply?: (message: string) => unknown;
   readonly message_type?: string;
   readonly adapter?: string;
@@ -227,10 +231,12 @@ async function rankDamage(avatar: PanelAvatar, theme: RankTheme) {
 }
 
 export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: AcquireRoleArchiveLock, signal: AbortSignal, {
-  directory = defaultDirectory, groups = Bun.env.LOTUS_STAR_RAIL_PANEL_RANK_GROUPS ?? "", render = renderStarRailRelicRank,
+  profileScope, groupProfiles, directory = defaultDirectory, groups = Bun.env.LOTUS_STAR_RAIL_PANEL_RANK_GROUPS ?? "", render = renderStarRailRelicRank,
   fetchShowcase = fetchStarRailShowcase, readServer = readShowcaseServer, readRankTheme = readTheme, panelDirectory,
   official, renderStrongest = bestPanel, scoreDamage = rankDamage, readEnabled = readGroupPanelRankEnabled, readLimit = readGroupPanelRankLimit,
 }: {
+  readonly profileScope?: ScopedBusinessIdentity;
+  readonly groupProfiles?: QqBotGroupProfileProvider;
   readonly official?: OfficialGroupPanels<PanelSnapshot>;
   readonly directory?: string;
   readonly groups?: string;
@@ -244,6 +250,7 @@ export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: A
   readonly readEnabled?: typeof readGroupPanelRankEnabled;
   readonly readLimit?: typeof readGroupPanelRankLimit;
 } = {}) {
+  const scopedQuery = profileScope && groupProfiles ? createScopedStarRailGroupRank(profileScope, groupProfiles, signal, { render, fetchShowcase, readServer, readRankTheme, renderStrongest, scoreDamage }) : undefined;
   const refresh = createGroupRankRefresh();
   const refreshing = new Set<string>();
   const enabled = new Set(groups.split(/[\s,]+/u).filter((group) => /^[1-9]\d*$/u.test(group)));
@@ -304,6 +311,7 @@ export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: A
 
   return {
     async allows(context: StarRailGroupRankContext | undefined) {
+      if (context?.profileOwner !== undefined) return !!profileScope && context.profileOwner === profileScope && !!scopedQuery && profileScope.current() && groupProfiles!.current() && context.message_type === "group" && !context.isDelegated;
       if (!context || !context.listCurrentGroupMembers || context.groupActivitySignal?.aborted || signal.aborted) return false;
       const scope = scopeOf(context);
       return !!scope && await groupEnabled(scope) && !context.groupActivitySignal?.aborted && !signal.aborted;
@@ -316,6 +324,12 @@ export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: A
       if (summary) await record(context, profileId, selectedRole, summary.observedAt, verify, summary);
     },
     async query(rank: string | Awaited<ReturnType<typeof resolveStarRailRelicRank>>, context: StarRailGroupRankContext) {
+      if (context.profileOwner !== undefined) {
+        if (context.profileOwner !== profileScope || !scopedQuery || context.message_type !== "group" || context.isDelegated) return;
+        const command = typeof rank === "string" ? await resolveStarRailRelicRank(rank) : rank;
+        if (command) return scopedQuery(command, context.inlineImageByteLimit);
+        return;
+      }
       const active = context.groupActivitySignal ? AbortSignal.any([signal, context.groupActivitySignal]) : signal;
       if (active.aborted) return;
       const command = typeof rank === "string" ? await resolveStarRailRelicRank(rank) : rank;

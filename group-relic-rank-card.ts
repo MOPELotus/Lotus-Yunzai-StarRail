@@ -28,14 +28,15 @@ export interface RelicRankRow {
   readonly metric?: RelicRankMetric;
 }
 export interface RelicRankCoverage {
+  readonly source?: "public-showcase";
   readonly registered: number;
   readonly scored: number;
   readonly notListed: number;
   readonly failed: number;
 }
 
-export function relicRankCoverageText({ registered, scored, notListed, failed }: RelicRankCoverage) {
-  const parts = [$t("group-relic-rank-card.text_490e18dd65", { "scored": scored, "registered": registered })];
+export function relicRankCoverageText({ registered, scored, notListed, failed, source }: RelicRankCoverage) {
+  const parts = [$t(source === "public-showcase" ? "group-relic-rank-card.public-showcase-scored" : "group-relic-rank-card.text_490e18dd65", { "scored": scored, "registered": registered })];
   if (notListed) parts.push($t("group-relic-rank-card.text_d26a25f1b4", { "notListed": notListed }));
   if (failed) parts.push($t("group-relic-rank-card.text_4c3cf9a067", { "failed": failed }));
   return parts.join(" · ");
@@ -206,7 +207,8 @@ export async function renderStarRailRelicRank(
         [$t("group-relic-rank-card.text_b5f15473fd"), publicRanking.filters], [$t("group-relic-rank-card.text_5e29d121dd"), $t("group-relic-rank-card.text_67ce28e000", { "count": publicRanking.count, "length": rows.length })],
         [$t("group-relic-rank-card.text_3c8c5939d6"), $t("group-relic-rank-card.text_46fec63bf7")],
         [$t("group-relic-rank-card.text_ae72b532f4"), $t("group-relic-rank-card.text_cf61de2083")],
-      ] : lines;
+      ] : coverage?.source === "public-showcase" ? lines.map((line, index) => index === 4
+        ? [line[0], $t("group-relic-rank-card.public-showcase-range")] as const : line) : lines;
       for (const [index, [title, body]] of notes.entries()) {
         const y = 161 + index * 19;
         write("•", 36, y, 13);

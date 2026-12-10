@@ -1387,6 +1387,8 @@
     "group-relic-rank-card.text_5e574e16da": "综合练度排名",
     "group-relic-rank-card.text_60ac93fb6d": "加权有效词条",
     "group-relic-rank-card.text_67ce28e000": "最多 {count} 名，本次 {length} 名",
+    "group-relic-rank-card.public-showcase-range": "平台可枚举且已关联角色的公开展示；未公开、未展示及读取失败不计入评分。",
+    "group-relic-rank-card.public-showcase-scored": "本轮公开展示 {scored}/{registered} 已计分",
     "group-relic-rank-card.text_7420dc5ff6": "本群当前成员已绑定的 UID，使用本轮通过已登录米游社账号刷新的完整面板。",
     "group-relic-rank-card.text_7527b41911": "双暴排名",
     "group-relic-rank-card.text_7a6335b379": "记忆",

@@ -1,3 +1,6 @@
+import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
+import { readTheme } from "./panel-card.ts";
+import { readShowcaseServer } from "./panel-showcase-config.ts";
 import { readGameCharacterAliases } from "../../lib/game-character-aliases.ts";
 import { pathToFileURL } from "node:url";
 import { bindStarRailBusinessScope, starRailBusinessScope, starRailBusinessOwner, starRailBusinessDirectory } from "./business-identity.ts";
@@ -160,9 +163,10 @@ function matchGachaCommand(input: string) {
   if (profileId <= MAX_PROFILE_ID) return { profileId, query: view, recordArchive: recordArchive || !!legacy };
 }
 
-export function createModule({ signal, lockFile, runtimeVersion, roleQFace = true, panelCacheRuntime, hoyoTransport, profileScope }: {
+export function createModule({ signal, lockFile, runtimeVersion, roleQFace = true, panelCacheRuntime, hoyoTransport, profileScope, groupProfiles }: {
   signal: AbortSignal;
   profileScope?: GameCommandIdentity;
+  groupProfiles?: QqBotGroupProfileProvider;
   lockFile: Parameters<typeof createStarRailGachaHistoryStore>[1];
   runtimeVersion?: { readonly version?: string; readonly revision?: string };
   roleQFace?: boolean;
@@ -186,7 +190,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
   const characterAliases = createGameCharacterAliasCommands(lockFile, signal, aliasRoot, { resourceRoot });
   const publicRank = createStarRailCustomRank(signal, aliasRoot);
   const client = createProfileHoyoClient(profiles, hoyoTransport);
-  const groupRank = createStarRailGroupRelicRank(profiles, lockFile, signal, { official: createStarRailCachedGroupPanels(profiles, client, lockFile) });
+  const groupRank = createStarRailGroupRelicRank(profiles, lockFile, signal, { profileScope: scoped, groupProfiles, readRankTheme: () => readTheme(undefined, { aliasRoot }), readServer: () => readShowcaseServer(privateConfigRoot), official: createStarRailCachedGroupPanels(profiles, client, lockFile) });
   const groupRankMatches = new WeakMap<StarRailGachaFileContext, Awaited<ReturnType<typeof resolveStarRailRelicRank>>>();
   const panel = createStarRailPanel(profiles, client, lockFile, signal, groupRank, panelDirectory || undefined, undefined, scoped ? starRailBusinessDirectory(profiles, "showcase-panels", "") : undefined, { qFace: roleQFace });
   const panelArchive = createStarRailPanelArchive(lockFile, panelDirectory || undefined, profileScope);
@@ -463,7 +467,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       if (personalRecordCommand) return personalRecord(context, personalRecordCommand);
       const rosterCommand = parseStarRailPersonalRoster(context.normalizedMessage);
       if (rosterCommand) return roster(context, rosterCommand);
-      const resolvedRank = groupRankMatches.get(context) ?? parseStarRailRelicRank(context.normalizedMessage);
+      const resolvedRank = groupRankMatches.get(context) ?? await resolveStarRailRelicRank(context.normalizedMessage, readAliases);
       const relicRank = await groupRank.query(resolvedRank, context);
       if (relicRank !== undefined) return relicRank;
       const panelCommand = parsePanelCommand(context.normalizedMessage);
