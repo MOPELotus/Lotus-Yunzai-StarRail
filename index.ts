@@ -1,3 +1,4 @@
+import { matchesQqBotDelegatedExecution } from "../../lib/adapters/qqbot-execute.ts";
 import { ownedPanelAuthorization } from "../../lib/owned-panel-authorization.ts";
 import { matchPanelSignatureCommand } from "../../lib/panel-signature.ts";
 import { createStarRailSignedPanelExport } from "./panel-signed-export.ts";
@@ -423,7 +424,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       return [];
     },
     async fallback(_message: string, context: StarRailGachaFileContext & StarRailGroupRankContext &
-      Partial<Pick<MessageEvent, "profileOwner" | "protocolMessage" | "forward" | "privateCredentialSignal" | "reply_id" | "lookupReply" | "message">> & {
+      Partial<Pick<MessageEvent, "profileOwner" | "protocolMessage" | "protocolDelegation" | "protocolOriginals" | "forward" | "privateCredentialSignal" | "reply_id" | "lookupReply" | "message">> & {
       readonly at?: string | number;
       readonly isNapCat?: (signal: AbortSignal) => Promise<boolean>;
       readonly adapter?: "milky";
@@ -437,6 +438,11 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       readonly reply?: (message: string | { readonly type: "image"; readonly file: Uint8Array }, quote?: boolean,
         options?: Parameters<MessageEvent["reply"]>[2]) => unknown;
     }) {
+      if(scoped && context.isDelegated){
+        const delegatedPanel=parsePanelCommand(context.normalizedMessage);
+        if(context.profileOwner!==scoped || !matchesQqBotDelegatedExecution(context) || delegatedPanel?.type!=="detail")return;
+        return panel(scoped.owner,delegatedPanel,context);
+      }
       if (scoped && starRailBusinessOwner(context, profiles) !== scoped.owner) return;
       const legacyExport = scoped && matchPanelSignatureCommand(context.normalizedMessage);
       if (scoped && legacyExport && legacyExport.game === "sr" && legacyExport.action === "export") {
