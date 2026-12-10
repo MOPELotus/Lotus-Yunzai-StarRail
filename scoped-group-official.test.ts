@@ -15,7 +15,7 @@ test("official group target failure classification never bypasses privacy, risk 
     expect(classifyScopedStarRailOfficialFailure(error)).toEqual({kind:"failed",fallback:true});
 });
 
-async function fixture(prepareError?:ProfileError){
+async function fixture(prepareError?:ProfileError,extraOwned=false){
   const root=await mkdtemp(join(tmpdir(),"sr-scoped-official-")),principal="a".repeat(64),owner=`qqbot_${principal}`;
   const baseStore=createProfileStore(join(root,"profiles"),{scopedOwner:owner});
   const store=prepareError ? {...baseStore,requestSelectedContext:async()=>{throw prepareError;}} : baseStore;
@@ -23,7 +23,7 @@ async function fixture(prepareError?:ProfileError){
     store,current:()=>true,signal:new AbortController().signal});
   const slot=await scope.store.openLoginSlot(owner);
   await scope.store.saveLogin(slot,{stuid:"1234567",stoken:"fixture",mid:"fixture",credentials:{cookie:"ltuid=1234567;cookie_token=fixture;ltoken=fixture",stokenCookie:"stuid=1234567;stoken=fixture",ltoken:"fixture"},
-    roles:{gs:[],zzz:[],sr:[{uid:"100000101",region:"prod_gf_cn",gameBiz:"hkrpg_cn",nickname:"fixture",chosen:true}]}});
+    roles:{gs:[],zzz:[],sr:[{uid:"100000101",region:"prod_gf_cn",gameBiz:"hkrpg_cn",nickname:"fixture",chosen:true},...(extraOwned?[{uid:"100000303",region:"prod_gf_cn",gameBiz:"hkrpg_cn",nickname:"other-owned",chosen:false}]:[])]}});
   let valid=true;
   const entry={owner:`qqbot_${"c".repeat(64)}`,principal:"c".repeat(64),profileId:1,revision:"member",observedAt:1,
     role:{uid:"100000202",region:"prod_gf_cn",gameBiz:"hkrpg_cn"},current:()=>valid,verify:async()=>{if(!valid)throw new Error("member-rebound");}};
@@ -112,4 +112,51 @@ test("same-realm overseas public panels retain HoYoLAB and never send overseas c
     expect(await reader(f.entry, scope.signal)).toEqual({ kind: "failed", fallback: true });
     expect(requests).toBe(1);
   } finally { f.scope.abort(); await rm(f.root, { recursive: true, force: true }); }
+});
+
+test("legacy overseas role metadata without usable overseas credentials stays on anonymous public showcase", async () => {
+  const f = await fixture(); let requests = 0;
+  try {
+    const base = await f.scope.store.requestSelectedContext(f.scope.owner, 1, "sr");
+    const imported = { ...base, role: { ...base.role, uid: "600000101", region: "prod_official_asia", gameBiz: "hkrpg_global" } };
+    const scope = issueScopedBusinessIdentity({ protocolActor: "fixture-user", authRevision: "imported-role", principal: f.scope.principal,
+      realmKey: f.scope.realmKey, conversationKey: f.scope.conversationKey, dataRoot: f.root, storageOwnerKey: f.scope.owner,
+      store: { ...f.scope.store, requestSelectedContext: async () => imported }, current: f.scope.current, signal: f.scope.signal });
+    const reader = createScopedStarRailOfficialReader(scope, { fetchPublicStarRailPanel: async () => { requests++; throw new Error("no suitable caller credentials"); } });
+    expect(await reader({ ...f.entry, role: { uid: "700000202", region: "prod_official_eur", gameBiz: "hkrpg_global" } }, scope.signal)).toEqual({ kind: "failed", fallback: true });
+    expect(requests).toBe(0);
+  } finally { f.scope.abort(); await rm(f.root, { recursive: true, force: true }); }
+});
+
+
+test("caller selected and other account-owned UIDs never query Cookie-authenticated public panel",async()=>{
+ const f=await fixture(undefined,true);let calls=0;
+ try{
+  const reader=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async source=>{calls++;return {revision:source.revision,avatars:[{id:1302,name:"PRIVATE-NEVER-PUBLISH",level:80}]};}});
+  for(const uid of ["100000101","100000303"]){
+   expect(await reader({...f.entry,role:{...f.entry.role,uid}},f.scope.signal)).toEqual({kind:"failed",fallback:true});
+  }
+  expect(calls).toBe(0);
+  expect(await reader(f.entry,f.scope.signal)).toMatchObject({kind:"snapshot"});
+  expect(calls).toBe(1);
+ }finally{await rm(f.root,{recursive:true,force:true});}
+});
+
+test("group render receives only anonymous showcase for caller-owned role, never its private roster",async()=>{
+ const f=await fixture(undefined,true);let cookieCalls=0,rendered=false;
+ try{
+  const {createScopedStarRailGroupRank}=await import("./scoped-group-rank.ts");
+  const {parseStarRailRelicRank}=await import("./group-relic-rank.ts");
+  const {readTheme}=await import("./panel-card.ts");
+  const {normalizePanel}=await import("./panel-model.ts");
+  const self={...f.entry,role:{...f.entry.role,uid:"100000303"}};
+  const provider={conversationKey:f.scope.conversationKey,stateKey:"fixture",membership:{kind:"group" as const,id:"fixture"},complete:true,
+   current:()=>true,verify:async()=>{},list:async()=>[self],isVisible:async()=>true,setVisibility:async()=>false,groupEnabled:async()=>true,setGroupEnabled:async()=>false};
+  const readOfficial=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async source=>{cookieCalls++;return {revision:source.revision,avatars:[{id:1302,name:"PRIVATE",level:80}]};}});
+  const query=createScopedStarRailGroupRank(f.scope,provider,f.scope.signal,{readOfficial,readServer:async()=>"0",readRankTheme:()=>readTheme(join(f.root,"theme")),
+   fetchShowcase:async()=>({...normalizePanel(self.role.uid,[{id:1302,name:"public",level:1}]),source:"mihomo"}),scoreDamage:async avatar=>avatar.level,
+   render:async(_character,rows)=>{rendered=true;expect(rows).toHaveLength(1);expect(rows[0]?.score).toBe(1);return {png:new Uint8Array([1])};}});
+  expect(await query(parseStarRailRelicRank("*银枝排行")!)).toMatchObject({type:"image"});
+  expect(cookieCalls).toBe(0);expect(rendered).toBe(true);
+ }finally{await rm(f.root,{recursive:true,force:true});}
 });

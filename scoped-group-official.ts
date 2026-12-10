@@ -43,7 +43,18 @@ export function createScopedStarRailOfficialReader(scope:ScopedBusinessIdentity,
     await verifyAuthority();
     if(caller.game!=="sr" || !["hkrpg_cn","hkrpg_global"].includes(caller.role.gameBiz) || !["hkrpg_cn","hkrpg_global"].includes(entry.role.gameBiz)) return {kind:"failed",fallback:false};
     // No applicable official caller: an independent anonymous showcase may still be public.
-    if(caller.role.gameBiz!==entry.role.gameBiz) return {kind:"failed",fallback:true};
+    if(caller.role.gameBiz!==entry.role.gameBiz || (caller.role.gameBiz === "hkrpg_global") !== Boolean(caller.international)) return {kind:"failed",fallback:true};
+    // Cookie-authenticated self reads can expose private full rosters, even through a public-target endpoint.
+    // All roles proven to belong to the caller account use the independent anonymous showcase instead.
+    const sameRole=(role:Pick<GameRole,"uid"|"region"|"gameBiz">)=>role.uid===entry.role.uid && role.gameBiz===entry.role.gameBiz;
+    const ownedTarget=async(revision:string)=>{
+      if(sameRole(caller.role))return true;
+      const catalog=await scope.store.roleCatalog(scope.owner,profileId,{ownedOnly:true});
+      await verifyAuthority();
+      if(catalog.revision!==revision)throw new HoyoRequestError("profile-changed","group-caller-catalog-changed");
+      return catalog.catalog.sr.some(sameRole);
+    };
+    if(await ownedTarget(caller.revision))return {kind:"failed",fallback:true};
     let expectedRevision=caller.revision;
     const accountIdentity=(source:ProfileRequestContext)=>JSON.stringify([source.qq,source.profileId,source.account.stuid,source.account.ltuid,source.account.mid,source.international?.accountId,source.international?.realm]);
     const initialIdentity=accountIdentity(caller);
@@ -53,6 +64,7 @@ export function createScopedStarRailOfficialReader(scope:ScopedBusinessIdentity,
       const current=await scope.store.requestSelectedContext(scope.owner,profileId,"sr");
       if(current.revision!==expectedRevision || accountIdentity(current)!==initialIdentity || current.role.uid!==caller.role.uid || current.role.region!==caller.role.region || current.role.gameBiz!==caller.role.gameBiz)
         throw new HoyoRequestError("profile-changed","group-caller-role-changed");
+      if(await ownedTarget(expectedRevision))throw new HoyoRequestError("profile-changed","group-target-became-owned");
       await verifyAuthority();
     };
     await verify();
