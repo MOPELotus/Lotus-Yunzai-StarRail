@@ -88,6 +88,13 @@ test("opaque export never maps to a numeric QQ archive, honors own deletion and 
     expect(await readFile(f.file, "utf8")).toBe(f.original);
     await writeFile(f.profile, Bun.YAML.stringify(f.document));
     const renewed = await ownedPanelAuthorization(f.scope.store, "sr", uid, 1, f.proofScope);
+    let finalChecks = 0;
+    expect(await exportPanel({ ...input, authorize: async () => {
+      if (++finalChecks === 3) await writeFile(join(own, `${uid}.json`), JSON.stringify(discardedStarRailPanel(uid, 40)));
+      return !!await renewed?.();
+    } })).toContain("已删除");
+    expect(uploaded).toBe(1);
+    await rm(join(own, `${uid}.json`));
     await writeFile(join(own, `${uid}.json`), JSON.stringify({ uid, avatars: [{ id: "1302", name: "private-edited-panel" }] }));
     await rm(f.file);
     expect(await exportPanel({ ...input, authorize: async () => !!await renewed?.() })).toContain("旧");

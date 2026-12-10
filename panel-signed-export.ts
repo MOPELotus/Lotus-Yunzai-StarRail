@@ -52,6 +52,8 @@ export function createStarRailSignedPanelExport(lock: AcquireRoleArchiveLock, si
       if (!await authorized()) return unauthorized;
       if (!file) return $t("panel-signed-export.text_dc49cf310a", { "uid": uid });
       const { name, bytes, format } = file;
+      if (panelDiscardedAt(await archive.read(qq, uid))) return discarded;
+      active.throwIfAborted();
       const outcome = await uploadFile({ name, bytes }).catch(() => "unknown");
       await profileScope?.verify();
       if (active.aborted) return;
