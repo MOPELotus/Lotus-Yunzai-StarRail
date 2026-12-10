@@ -39,7 +39,7 @@ async function rankingFixture(extra: Partial<NonNullable<Parameters<typeof creat
   const scope=issueScopedBusinessIdentity({ protocolActor: "fixture-user",principal,realmKey:"b".repeat(64),conversationKey:"group:fixture",authRevision:"fixture",dataRoot:root,
     storageOwnerKey:owner,store:createProfileStore(join(root,"profiles"),{scopedOwner:owner}),current:()=>true,signal:new AbortController().signal});
   let valid=true,fetching=0,maxFetching=0;
-  const entries=Array.from({length:5},(_,index)=>({owner:`qqbot_${index.toString(16).repeat(64)}`,principal:index.toString(16).repeat(64),profileId:1,
+  const entries=Array.from({length:5},(_,index)=>({owner:`qqbot_${index.toString(16).repeat(64)}`,principal:index.toString(16).repeat(64),profileId:1,roleOwned:false,
     role:{uid:String(100000101+index),region:"prod_gf_cn",gameBiz:"hkrpg_cn"},revision:"fixture",observedAt:1,
     current:()=>valid,verify:async()=>{if(!valid)throw new Error("member-rebound");}}));
   const provider={conversationKey:"group:fixture",stateKey:"fixture",membership:{kind:"group" as const,id:"fixture"},complete:true,isVisible:async()=>true,setVisibility:async()=>false,groupEnabled:async()=>true,setGroupEnabled:async()=>false,current:()=>valid,verify:async()=>{if(!valid)throw new Error("group-changed");},list:async()=>[...entries,entries[0]!]};

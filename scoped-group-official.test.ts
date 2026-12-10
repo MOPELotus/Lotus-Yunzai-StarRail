@@ -25,7 +25,7 @@ async function fixture(prepareError?:ProfileError,extraOwned=false){
   await scope.store.saveLogin(slot,{stuid:"1234567",stoken:"fixture",mid:"fixture",credentials:{cookie:"ltuid=1234567;cookie_token=fixture;ltoken=fixture",stokenCookie:"stuid=1234567;stoken=fixture",ltoken:"fixture"},
     roles:{gs:[],zzz:[],sr:[{uid:"100000101",region:"prod_gf_cn",gameBiz:"hkrpg_cn",nickname:"fixture",chosen:true},...(extraOwned?[{uid:"100000303",region:"prod_gf_cn",gameBiz:"hkrpg_cn",nickname:"other-owned",chosen:false}]:[])]}});
   let valid=true;
-  const entry={owner:`qqbot_${"c".repeat(64)}`,principal:"c".repeat(64),profileId:1,revision:"member",observedAt:1,
+  const entry={owner:`qqbot_${"c".repeat(64)}`,principal:"c".repeat(64),profileId:1,roleOwned:false,revision:"member",observedAt:1,
     role:{uid:"100000202",region:"prod_gf_cn",gameBiz:"hkrpg_cn"},current:()=>valid,verify:async()=>{if(!valid)throw new Error("member-rebound");}};
   return {root,scope,entry,revoke:()=>{valid=false;}};
 }
