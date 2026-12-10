@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -19,17 +21,19 @@ const unauthorized = $t("panel-signed-export.text_7c5e3b9314");
 const discarded = $t("panel-signed-export.text_c20b3795ad");
 
 export function createStarRailSignedPanelExport(lock: AcquireRoleArchiveLock, signal: AbortSignal, {
-  archiveDirectory, legacyPanelDirectory,
-}: { readonly archiveDirectory?: string; readonly legacyPanelDirectory?: string } = {}) {
-  const archive = createStarRailPanelArchive(lock, archiveDirectory);
+  archiveDirectory, legacyPanelDirectory, profileScope,
+}: { readonly archiveDirectory?: string; readonly legacyPanelDirectory?: string; readonly profileScope?: ScopedBusinessIdentity } = {}) {
+  if (profileScope && (!isScopedBusinessIdentity(profileScope) || !profileScope.current())) throw new DOMException("scoped-export-invalid", "AbortError");
+  const archive = createStarRailPanelArchive(lock, profileScope ? join(profileScope.dataRoot, "starrail", "panels") : archiveDirectory, profileScope);
   return async ({ qq, uid, authorize, uploadFile, signal: requester }: SignedStarRailExportRequest) => {
-    const active = AbortSignal.any([signal, requester]);
+    const active = AbortSignal.any([signal, requester, ...(profileScope ? [profileScope.signal] : [])]);
     if (active.aborted) return;
-    if (!/^[1-9]\d{0,15}$/u.test(qq) || !Number.isSafeInteger(Number(qq)) || !/^[1-9]\d{8,9}$/u.test(uid)) {
+    if ((profileScope ? qq !== profileScope.owner || !profileScope.current() : !/^[1-9]\d{0,15}$/u.test(qq) || !Number.isSafeInteger(Number(qq))) || !/^[1-9]\d{8,9}$/u.test(uid)) {
       return $t("panel-signed-export.text_a7587db4f3");
     }
     const authorized = async () => {
       active.throwIfAborted();
+      await profileScope?.verify();
       const allowed = await authorize(uid).catch(() => false);
       active.throwIfAborted();
       return allowed === true;
@@ -49,6 +53,7 @@ export function createStarRailSignedPanelExport(lock: AcquireRoleArchiveLock, si
       if (!file) return $t("panel-signed-export.text_dc49cf310a", { "uid": uid });
       const { name, bytes, format } = file;
       const outcome = await uploadFile({ name, bytes }).catch(() => "unknown");
+      await profileScope?.verify();
       if (active.aborted) return;
       if (outcome === "rejected") return $t("panel-signed-export.text_4314bb01b9");
       if (outcome !== "confirmed") return $t("panel-signed-export.text_f9bbf47236");

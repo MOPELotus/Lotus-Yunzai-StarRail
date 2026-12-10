@@ -3069,6 +3069,8 @@
     "panel-showcase.text_fbf3ad7e7f": "公开星铁展板没有展示角色，请检查游戏内展板设置。",
     "panel-signed-export.text_4314bb01b9": "星铁面板文件发送失败，请检查网关的文件发送功能。",
     "panel-signed-export.text_6c7b3968dc": "星铁面板导出失败，请检查本机旧面板档案。",
+    "panel-signed-export.private-required": "请在绑定档案的私聊中导出旧面板。",
+    "panel-signed-export.owned-required": "此 UID 不在当前已登录档案的认证角色中，不能导出旧面板。",
     "panel-signed-export.text_7c5e3b9314": "角色所属档案或登录信息已变更，请重新操作。",
     "panel-signed-export.text_a7587db4f3": "请输入当前登录档案内的星铁 UID。",
     "panel-signed-export.text_b3621679ed": "已导出 {name}（{format}）。",

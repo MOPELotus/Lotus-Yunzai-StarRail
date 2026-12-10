@@ -1,3 +1,6 @@
+import { ownedPanelAuthorization } from "../../lib/owned-panel-authorization.ts";
+import { matchPanelSignatureCommand } from "../../lib/panel-signature.ts";
+import { createStarRailSignedPanelExport } from "./panel-signed-export.ts";
 import { join } from "node:path";
 import { createGameProfileDefaults } from "../../lib/game-profile-defaults.ts";
 import { createScopedStarRailOfficialReader } from "./scoped-group-official.ts";
@@ -194,6 +197,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
   const publicRank = createStarRailCustomRank(signal, aliasRoot);
   const client = createProfileHoyoClient(profiles, hoyoTransport);
   const scopedDefaults = scoped && createGameProfileDefaults(join(scoped.dataRoot, "game-profile-defaults"), profiles, lockFile, { profileScope: scoped });
+  const signedLegacyExport = scoped ? createStarRailSignedPanelExport(lockFile, signal, { profileScope: scoped }) : undefined;
   const readOfficial = scoped ? createScopedStarRailOfficialReader(scoped, client, { resolveCallerProfile: async () => (await scopedDefaults!.read(scoped.owner)).sr ?? 1 }) : undefined;
   const groupRank = createStarRailGroupRelicRank(profiles, lockFile, signal, { profileScope: scoped, groupProfiles, readOfficial, readScopedEnabled: groupProfiles ? () => groupProfiles.groupEnabled("sr", "panel-rank") : undefined, readRankTheme: () => readTheme(undefined, { aliasRoot }), readServer: () => readShowcaseServer(privateConfigRoot), official: createStarRailCachedGroupPanels(profiles, client, lockFile) });
   const groupRankMatches = new WeakMap<StarRailGachaFileContext, Awaited<ReturnType<typeof resolveStarRailRelicRank>>>();
@@ -389,6 +393,8 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
     async fallbackFeatures(context: StarRailGachaFileContext) {
       if (scoped && starRailBusinessOwner(context, profiles) !== scoped.owner) return [];
       const message = context.normalizedMessage;
+      const legacyExport = scoped && matchPanelSignatureCommand(message);
+      if (legacyExport && legacyExport.game === "sr" && legacyExport.action === "export") return [$t("index.text_75c12439eb")];
       if (matchPanelTransferCommand(message)?.game === "sr") return [$t("index.text_75c12439eb")];
       const customRankCommand = matchArkRankCommand(message);
       if (customRankCommand && (!customRankCommand.game || customRankCommand.game === "sr")) return [$t("index.text_75c12439eb")];
@@ -432,6 +438,18 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
         options?: Parameters<MessageEvent["reply"]>[2]) => unknown;
     }) {
       if (scoped && starRailBusinessOwner(context, profiles) !== scoped.owner) return;
+      const legacyExport = scoped && matchPanelSignatureCommand(context.normalizedMessage);
+      if (scoped && legacyExport && legacyExport.game === "sr" && legacyExport.action === "export") {
+        if (context.message_type !== "private" || !context.uploadFile || !context.protocolMessage) return $t("panel-signed-export.private-required");
+        const profileId = (await scopedDefaults!.read(scoped.owner)).sr ?? 1;
+        const authorize = await ownedPanelAuthorization(profiles, "sr", legacyExport.uid!, profileId, {
+          user: scoped.owner, signal, isCurrent: scoped.current, profileScope: scoped,
+          protocolMessage: context.protocolMessage, message_type: context.message_type,
+        });
+        if (!authorize) return $t("panel-signed-export.owned-required");
+        return signedLegacyExport!({ qq: scoped.owner, uid: legacyExport.uid!, authorize: async () => authorize(),
+          uploadFile: context.uploadFile, signal });
+      }
       const transfer = matchPanelTransferCommand(context.normalizedMessage);
       if (transfer?.game === "sr") return transferPanel(transfer, context);
       const customRankCommand = matchArkRankCommand(context.normalizedMessage);
