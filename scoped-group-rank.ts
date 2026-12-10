@@ -1,3 +1,5 @@
+import type { QqBotGroupProfile } from "../../lib/adapters/qqbot-group-profiles.ts";
+import type { ScopedStarRailOfficialResult } from "./scoped-group-official.ts";
 import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { isScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
@@ -11,8 +13,11 @@ import { renderStarRailRelicRank, relicRankCoverageText, relicRankLabels, type R
 import type { resolveStarRailRelicRank } from "./group-relic-rank.ts";
 import type { PanelAvatar, PanelSnapshot } from "./panel-model.ts";
 
+class ScopedGroupRankDisabled extends Error {}
+
 type Command = NonNullable<Awaited<ReturnType<typeof resolveStarRailRelicRank>>>;
 export function createScopedStarRailGroupRank(scope: ScopedBusinessIdentity, provider: QqBotGroupProfileProvider, signal: AbortSignal, options: {
+  readOfficial?: (entry: QqBotGroupProfile, signal: AbortSignal) => Promise<ScopedStarRailOfficialResult>;
   readEnabled?: () => Promise<boolean>;
   fetchShowcase?: typeof fetchStarRailShowcase; readServer?: typeof readShowcaseServer;
   readRankTheme?: typeof readTheme; render?: (...args: Parameters<typeof renderStarRailRelicRank>) => Promise<{readonly png:Uint8Array}|undefined>;
@@ -24,10 +29,13 @@ export function createScopedStarRailGroupRank(scope: ScopedBusinessIdentity, pro
     active.throwIfAborted();
     if (!isScopedBusinessIdentity(scope) || provider.conversationKey !== scope.conversationKey) throw new TypeError("scoped-group-rank-identity-invalid");
     await scope.verify(); await provider.verify(); active.throwIfAborted();
-    if (options.readEnabled && !await options.readEnabled()) throw new Error("scoped-group-rank-disabled");
+    if (options.readEnabled && !await options.readEnabled()) throw new ScopedGroupRankDisabled("scoped-group-rank-disabled");
   };
   return async (command: Command, inlineImageByteLimit?: number) => {
-    await verify();
+    try { await verify(); } catch (error) {
+      if (error instanceof ScopedGroupRankDisabled) return "当前会话的星铁群排行已关闭。";
+      throw error;
+    }
     const requestedMetric = command.character && command.metric === "damage" && !hasPersonalDamage(String(command.character.id)) ? "mark" : command.metric;
     const profiles = await provider.list("sr", { signal: active });
     await verify();
@@ -42,23 +50,32 @@ export function createScopedStarRailGroupRank(scope: ScopedBusinessIdentity, pro
     if (!unique.size) return "本群暂无已绑定的星铁角色。";
     if (unique.size > 10000) throw new RangeError("scoped-group-rank-limit");
     const [theme, server] = await Promise.all([(options.readRankTheme ?? readTheme)(), (options.readServer ?? readShowcaseServer)()]);
-    const coverage = {source: "public-showcase" as const, registered: unique.size, scored: 0, notListed: 0, failed: 0};
+    const coverage: {source:"public-showcase"|"official-public"|"mixed";officialRead?:number;showcaseRead?:number;registered:number;scored:number;notListed:number;failed:number} = {source: "public-showcase", registered: unique.size, scored: 0, notListed: 0, failed: 0};
     type Scored = { row: RelicRankRow; snapshot: PanelSnapshot; avatar: PanelAvatar; entry: typeof profiles[number] };
     const values: Scored[] = [];
     const canonical = (id: string) => Number(id) >= 8002 && Number(id) <= 8018 && Number(id) % 2 === 0 ? String(Number(id)-1) : id;
     const deadline = Date.now() + 45_000;
-    let unqueried = 0;
+    let unqueried = 0, officialRead = 0, showcaseRead = 0;
     const pending = unique.values();
     async function worker() {
     for (const entry of pending) {
       if (Date.now() >= deadline) { coverage.failed++; unqueried++; continue; }
       await verify(); await entry.verify();
       try {
-        const target = showcaseTarget(entry.role, server);
         const requestSignal = AbortSignal.any([active, AbortSignal.timeout(Math.max(1, Math.min(10_000, deadline - Date.now())))]);
-        const snapshot = await (options.fetchShowcase ?? fetchStarRailShowcase)(target, requestSignal);
+        const official = await options.readOfficial?.(entry, requestSignal);
+        let snapshot: PanelSnapshot;
+        if (official?.kind === "not-listed") { coverage.notListed++; continue; }
+        if (official?.kind === "failed" && !official.fallback) { coverage.failed++; continue; }
+        if (official?.kind === "snapshot") { snapshot = official.snapshot; officialRead++; }
+        else {
+          const target = showcaseTarget(entry.role, server);
+          snapshot = await (options.fetchShowcase ?? fetchStarRailShowcase)(target, requestSignal);
+          if (snapshot.source !== target.provider) throw new Error("showcase-source-changed");
+          showcaseRead++;
+        }
         await verify(); await entry.verify();
-        if (snapshot.uid !== entry.role.uid || snapshot.source !== target.provider) throw new Error("showcase-role-changed");
+        if (snapshot.uid !== entry.role.uid) throw new Error("showcase-role-changed");
         const avatars = snapshot.avatars.filter(avatar => !command.character || canonical(avatar.id) === canonical(String(command.character.id)));
         const counts = new Map<string,number>();
         for (const avatar of avatars) counts.set(canonical(avatar.id), (counts.get(canonical(avatar.id)) ?? 0)+1);
@@ -89,6 +106,7 @@ export function createScopedStarRailGroupRank(scope: ScopedBusinessIdentity, pro
     await Promise.all(Array.from({length:Math.min(3,unique.size)},worker));
     await verify();
     for (const entry of unique.values()) await entry.verify();
+    if(options.readOfficial) { coverage.source = officialRead && showcaseRead ? "mixed" : showcaseRead ? "public-showcase" : "official-public"; coverage.officialRead=officialRead; coverage.showcaseRead=showcaseRead; }
     const summary = [provider.membership?.kind === "guild" ? "成员范围为频道服务器，未核实各成员的当前频道访问权限。" : "", !provider.complete ? "成员范围不完整，仅统计当前接口可见成员。" : "", unqueried ? `本轮达到读取时限，${unqueried} 个角色未查询，计入未完成。` : ""].filter(Boolean).join(" ") || undefined;
     let selected = values;
     if (!command.character) {

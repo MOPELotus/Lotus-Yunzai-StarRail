@@ -1,4 +1,4 @@
-import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import { matchesScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { protocolConversationKey } from "../../lib/adapters/optional-protocol.ts";
 import type { ProtocolDeliveredReceipt, MessageEvent } from "../../lib/messages.ts";
 import { delegatedPanelOriginalGrant, type DelegatedPanelOriginalContext } from '../../lib/delegated-panel-original.ts';
@@ -36,8 +36,7 @@ function positive(value: number | undefined): value is number {
 
 function opaqueSession(context: Context) {
   const scope = context.profileOwner, message = context.protocolMessage;
-  if (!isScopedBusinessIdentity(scope) || !scope.current() || context.isDelegated || !message ||
-      protocolConversationKey(message) !== scope.conversationKey) return;
+  if (!message || !matchesScopedBusinessIdentity(scope, message) || context.isDelegated) return;
   return { scope, message };
 }
 function key(context: Context, id: string | number | undefined) {

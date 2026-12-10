@@ -1,6 +1,6 @@
 import { join, isAbsolute } from "node:path";
 import type { createProfileStore } from "@lotus-yunzai/account";
-import { isScopedBusinessIdentity, resolveGameCommandIdentity, type GameCommandIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import { isScopedBusinessIdentity, matchesScopedBusinessIdentity, resolveGameCommandIdentity, type GameCommandIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 
 type Store = ReturnType<typeof createProfileStore>;
 const scopes = new WeakMap<object, ScopedBusinessIdentity>();
@@ -17,7 +17,7 @@ export function bindStarRailBusinessScope(store: Store, scope: GameCommandIdenti
 export function starRailBusinessScope(store: object) { return scopes.get(store); }
 export function starRailBusinessOwner(context: unknown, store: object): string | undefined {
   if (context === null || typeof context !== "object") return;
-  const input = context as { profileOwner?: ScopedBusinessIdentity; user_id?: number; isDelegated?: boolean };
+  const input = context as { profileOwner?: ScopedBusinessIdentity; user_id?: number; isDelegated?: boolean; protocolMessage?: Parameters<typeof matchesScopedBusinessIdentity>[1] };
   if (input.isDelegated && input.profileOwner !== undefined) return;
   try {
     const identity = resolveGameCommandIdentity(input, store as Store);
@@ -36,9 +36,10 @@ export function starRailBusinessDirectory(store: object, relative: string, fallb
 }
 export function starRailBusinessOwnContext(context: unknown, owner: string) {
   if (context === null || typeof context !== "object") return false;
-  const input = context as { profileOwner?: ScopedBusinessIdentity; user_id?: number; isDelegated?: boolean };
+  const input = context as { profileOwner?: ScopedBusinessIdentity; user_id?: number; isDelegated?: boolean; protocolMessage?: Parameters<typeof matchesScopedBusinessIdentity>[1] };
   if (input.profileOwner !== undefined) return !input.isDelegated && isScopedBusinessIdentity(input.profileOwner) &&
-    input.profileOwner.current() && input.profileOwner.owner === owner;
+    input.profileOwner.current() && input.profileOwner.owner === owner &&
+    (input.protocolMessage === undefined || matchesScopedBusinessIdentity(input.profileOwner, input.protocolMessage));
   return input.user_id?.toString() === owner;
 }
 

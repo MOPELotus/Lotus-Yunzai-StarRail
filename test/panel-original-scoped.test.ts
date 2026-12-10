@@ -17,7 +17,7 @@ test("opaque original receipt binds provider ID, conversation, actor and live ac
     conversation: { kind: "group" as const, id: "opaque-group" }, actor: "opaque-user", messageId: "request", parts: [], replyTo: "opaque-photo" };
   const conversationKey = protocolConversationKey(protocolMessage);
   const sourceStore = createProfileStore(dir, { scopedOwner: owner, current: () => !controller.signal.aborted });
-  const scope = issueScopedBusinessIdentity({ authRevision: "fixture-auth-v1", realmKey: "b".repeat(64), principal, conversationKey, store: sourceStore,
+  const scope = issueScopedBusinessIdentity({ protocolActor: "opaque-user", authRevision: "fixture-auth-v1", realmKey: "b".repeat(64), principal, conversationKey, store: sourceStore,
     dataRoot: dir, storageOwnerKey: owner, current: () => !controller.signal.aborted, signal: controller.signal });
   try {
     await writeFile(join(dir, `${owner}.yaml`), `version: 1\nuser: { qq: '${owner}' }\nprofile: { id: 1 }\naccount:\n  stuid: '12'\n  stoken: fixture\n  cookie: 'account_id=12; cookie_token=fixture'\n  game_roles: { sr: [{ uid: '100000122', region: prod_gf_cn, game_biz: hkrpg_cn }] }\n  current_uid: { sr: '100000122' }\n`);
@@ -30,6 +30,10 @@ test("opaque original receipt binds provider ID, conversation, actor and live ac
     const context = { profileOwner: scope, protocolMessage, message_type: "group" };
     const receipt = { ...protocolMessage, id: "opaque-photo", conversationKey };
     const photo = { root: "gallery", path: ["希儿", "原图.png"], sha256: "a".repeat(64) } as const;
+    const substituted = { ...context, protocolMessage: { ...protocolMessage, actor: "other-user" } };
+    await originals.delivered(substituted, { ...receipt, actor: "other-user" }, binding, photo);
+    expect(await originals.reply(substituted)).toBeUndefined();
+    expect(reads).toBe(0);
     await originals.delivered(context, { ...receipt, actor: "other-user" }, binding, photo);
     expect(await originals.reply(context)).toBeUndefined();
     await originals.delivered(context, receipt, binding, photo);

@@ -1,3 +1,5 @@
+import type { ScopedStarRailOfficialResult } from "./scoped-group-official.ts";
+import type { QqBotGroupProfile } from "../../lib/adapters/qqbot-group-profiles.ts";
 import { createScopedStarRailGroupRank } from "./scoped-group-rank.ts";
 import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
 import type { ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
@@ -231,10 +233,12 @@ async function rankDamage(avatar: PanelAvatar, theme: RankTheme) {
 }
 
 export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: AcquireRoleArchiveLock, signal: AbortSignal, {
-  profileScope, groupProfiles, directory = defaultDirectory, groups = Bun.env.LOTUS_STAR_RAIL_PANEL_RANK_GROUPS ?? "", render = renderStarRailRelicRank,
+  profileScope, groupProfiles, readOfficial, readScopedEnabled, directory = defaultDirectory, groups = Bun.env.LOTUS_STAR_RAIL_PANEL_RANK_GROUPS ?? "", render = renderStarRailRelicRank,
   fetchShowcase = fetchStarRailShowcase, readServer = readShowcaseServer, readRankTheme = readTheme, panelDirectory,
   official, renderStrongest = bestPanel, scoreDamage = rankDamage, readEnabled = readGroupPanelRankEnabled, readLimit = readGroupPanelRankLimit,
 }: {
+  readonly readOfficial?: (entry:QqBotGroupProfile,signal:AbortSignal)=>Promise<ScopedStarRailOfficialResult>;
+  readonly readScopedEnabled?: () => Promise<boolean>;
   readonly profileScope?: ScopedBusinessIdentity;
   readonly groupProfiles?: QqBotGroupProfileProvider;
   readonly official?: OfficialGroupPanels<PanelSnapshot>;
@@ -250,7 +254,7 @@ export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: A
   readonly readEnabled?: typeof readGroupPanelRankEnabled;
   readonly readLimit?: typeof readGroupPanelRankLimit;
 } = {}) {
-  const scopedQuery = profileScope && groupProfiles ? createScopedStarRailGroupRank(profileScope, groupProfiles, signal, { render, fetchShowcase, readServer, readRankTheme, renderStrongest, scoreDamage }) : undefined;
+  const scopedQuery = profileScope && groupProfiles ? createScopedStarRailGroupRank(profileScope, groupProfiles, signal, { readOfficial, readEnabled: readScopedEnabled, render, fetchShowcase, readServer, readRankTheme, renderStrongest, scoreDamage }) : undefined;
   const refresh = createGroupRankRefresh();
   const refreshing = new Set<string>();
   const enabled = new Set(groups.split(/[\s,]+/u).filter((group) => /^[1-9]\d*$/u.test(group)));

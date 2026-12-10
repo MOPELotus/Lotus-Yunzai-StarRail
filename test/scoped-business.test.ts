@@ -23,7 +23,7 @@ function scopeFor(root: string, char: string) {
   const raw = { requestSelectedContext: async (who: string, slot: number, game: string) => {
     checks++; expect([who, slot, game]).toEqual([owner, 2, "sr"]); return source;
   } } as unknown as ReturnType<typeof createProfileStore>;
-  const scope = issueScopedBusinessIdentity({ authRevision: "fixture-auth-v1", realmKey: "f".repeat(64), principal, conversationKey: "synthetic-channel",
+  const scope = issueScopedBusinessIdentity({ protocolActor: "fixture-user", authRevision: "fixture-auth-v1", realmKey: "f".repeat(64), principal, conversationKey: "synthetic-channel",
     storageOwnerKey: owner, dataRoot: join(root, char), store: raw, current: () => !cancel.signal.aborted, signal: cancel.signal });
   bindStarRailBusinessScope(scope.store, scope);
   return { scope, source, cancel, checks: () => checks };

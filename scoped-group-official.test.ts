@@ -1,0 +1,93 @@
+import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createProfileStore, ProfileError } from "../../packages/account/index.ts";
+import { HoyoRequestError, GameRecordRequestError } from "../../packages/hoyo-client/index.ts";
+import { issueScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
+import { createScopedStarRailOfficialReader, classifyScopedStarRailOfficialFailure } from "./scoped-group-official.ts";
+
+test("official group target failure classification never bypasses privacy, risk or account policy",()=>{
+  expect(classifyScopedStarRailOfficialFailure(new HoyoRequestError("api","private",200,10102))).toEqual({kind:"not-listed"});
+  for(const error of [new GameRecordRequestError("fixture","risk","api",200,1034),new HoyoRequestError("api","business",200,-1),new HoyoRequestError("response","uid-mismatch"),new HoyoRequestError("http","denied",403)])
+    expect(classifyScopedStarRailOfficialFailure(error)).toEqual({kind:"failed",fallback:false});
+  for(const error of [new HoyoRequestError("transport","network"),new HoyoRequestError("http","server",503)])
+    expect(classifyScopedStarRailOfficialFailure(error)).toEqual({kind:"failed",fallback:true});
+});
+
+async function fixture(prepareError?:ProfileError){
+  const root=await mkdtemp(join(tmpdir(),"sr-scoped-official-")),principal="a".repeat(64),owner=`qqbot_${principal}`;
+  const baseStore=createProfileStore(join(root,"profiles"),{scopedOwner:owner});
+  const store=prepareError ? {...baseStore,requestSelectedContext:async()=>{throw prepareError;}} : baseStore;
+  const scope=issueScopedBusinessIdentity({protocolActor:"fixture-user",authRevision:"fixture",principal,realmKey:"b".repeat(64),conversationKey:"group:fixture",dataRoot:root,storageOwnerKey:owner,
+    store,current:()=>true,signal:new AbortController().signal});
+  const slot=await scope.store.openLoginSlot(owner);
+  await scope.store.saveLogin(slot,{stuid:"1234567",stoken:"fixture",mid:"fixture",credentials:{cookie:"ltuid=1234567;cookie_token=fixture;ltoken=fixture",stokenCookie:"stuid=1234567;stoken=fixture",ltoken:"fixture"},
+    roles:{gs:[],zzz:[],sr:[{uid:"100000101",region:"prod_gf_cn",gameBiz:"hkrpg_cn",nickname:"fixture",chosen:true}]}});
+  let valid=true;
+  const entry={owner:`qqbot_${"c".repeat(64)}`,principal:"c".repeat(64),profileId:1,revision:"member",observedAt:1,
+    role:{uid:"100000202",region:"prod_gf_cn",gameBiz:"hkrpg_cn"},current:()=>valid,verify:async()=>{if(!valid)throw new Error("member-rebound");}};
+  return {root,scope,entry,revoke:()=>{valid=false;}};
+}
+
+test("official public reader uses caller credentials, fixed target and ephemeral normalized snapshot",async()=>{
+  const f=await fixture();let requests=0;
+  try{
+    const reader=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async(source,target)=>{
+      requests++;expect(source.qq).toBe(f.scope.owner);expect(source.role.uid).toBe("100000101");expect(target.uid).toBe("100000202");
+      return {revision:source.revision,avatars:[{id:1302,name:"fixture",level:80,rank:1,rarity:5,skills:[],relics:[]}]};
+    }});
+    expect(await reader(f.entry,f.scope.signal)).toMatchObject({kind:"snapshot",source:"official-public",snapshot:{uid:"100000202",source:"miyoushe",avatars:[{id:"1302"}]}});
+    expect(requests).toBe(1);
+    expect(await reader({...f.entry,role:{...f.entry.role,gameBiz:"hkrpg_global",region:"prod_official_usa"}},f.scope.signal)).toEqual({kind:"not-listed"});
+    expect(requests).toBe(1);
+  }finally{await rm(f.root,{recursive:true,force:true});}
+});
+
+test("public reader rejects member revocation and caller selection changes during request",async()=>{
+  const f=await fixture();let profile=1;
+  try{
+    const reader=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async source=>{profile=2;return {revision:source.revision,avatars:[]};}},{resolveCallerProfile:async()=>profile});
+    await expect(reader(f.entry,f.scope.signal)).rejects.toThrow("group-caller-profile-changed");
+    profile=1;
+    const revoked=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async source=>{f.revoke();return {revision:source.revision,avatars:[]};}});
+    await expect(revoked(f.entry,f.scope.signal)).rejects.toThrow("member-rebound");
+  }finally{await rm(f.root,{recursive:true,force:true});}
+});
+
+test("official reader accepts only explicit same-account Cookie renewal revisions",async()=>{
+ const f=await fixture();
+ try{
+  const reader=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async source=>{
+    await f.scope.store.saveRefreshedCredentials(f.scope.owner,1,source.revision,{cookie:"ltuid=1234567;cookie_token=renewed;ltoken=renewed",ltoken:"renewed"});
+    const latest=await f.scope.store.requestSelectedContext(f.scope.owner,1,"sr");
+    return {revision:latest.revision,refreshedCookie:true,avatars:[]};
+  }});
+  expect(await reader(f.entry,f.scope.signal)).toMatchObject({kind:"snapshot",snapshot:{uid:f.entry.role.uid}});
+  const bad=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async()=>({revision:"unannounced-revision",avatars:[]})});
+  expect(await bad(f.entry,f.scope.signal)).toEqual({kind:"failed",fallback:false});
+ }finally{await rm(f.root,{recursive:true,force:true});}
+});
+
+
+test("missing local caller credentials allow public showcase without making any official request",async()=>{
+ for(const code of ["missing","login-required","role-missing","invalid","changed"] as const){
+  const f=await fixture(new ProfileError(code,"synthetic-local-state"));let called=0;
+  try{
+   const reader=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async()=>{called++;throw new Error("must-not-request");}});
+   expect(await reader(f.entry,f.scope.signal)).toEqual({kind:"failed",fallback:["missing","login-required","role-missing"].includes(code)});
+   expect(called).toBe(0);
+  }finally{await rm(f.root,{recursive:true,force:true});}
+ }
+});
+
+test("actual official authentication failures never use the local-missing fallback",async()=>{
+ const f=await fixture();let called=0;
+ try{
+  for(const failure of [new GameRecordRequestError("fixture","expired","api",200,10001),new GameRecordRequestError("fixture","account","api",200,10041),new HoyoRequestError("api","not-public",200,10102)]){
+   const reader=createScopedStarRailOfficialReader(f.scope,{fetchPublicStarRailPanel:async()=>{called++;throw failure;}});
+   expect(await reader(f.entry,f.scope.signal)).toEqual(failure.retcode===10102 ? {kind:"not-listed"} : {kind:"failed",fallback:false});
+  }
+  expect(called).toBe(3);
+ }finally{await rm(f.root,{recursive:true,force:true});}
+});

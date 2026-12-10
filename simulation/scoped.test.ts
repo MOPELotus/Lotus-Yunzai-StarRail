@@ -13,7 +13,7 @@ test("opaque simulation authenticates capability, isolates wallets, and revokes 
   const root = await mkdtemp(join(tmpdir(), "sr-scoped-simulation-"));
   const scope = (letter: string) => {
     const principal = letter.repeat(64), owner = `qqbot_${principal}`, directory = join(root, letter);
-    return issueScopedBusinessIdentity({ authRevision: "fixture-auth-v1", principal, realmKey: "d".repeat(64), conversationKey: "group:fixture",
+    return issueScopedBusinessIdentity({ protocolActor: "fixture-user", authRevision: "fixture-auth-v1", principal, realmKey: "d".repeat(64), conversationKey: "group:fixture",
       storageOwnerKey: owner, dataRoot: directory, store: createProfileStore(join(directory, "profiles"), { scopedOwner: owner }),
       signal: new AbortController().signal, current: () => true });
   };

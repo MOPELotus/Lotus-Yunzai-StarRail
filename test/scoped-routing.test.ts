@@ -15,7 +15,7 @@ test("private module entry routes opaque actors and rejects a different or revok
   const issue = (char: string) => {
     const owner = `qqbot_${char.repeat(64)}`;
     const store = createProfileStore(join(directory, char), { scopedOwner: owner, current: () => !active.signal.aborted });
-    return issueScopedBusinessIdentity({ realmKey: "f".repeat(64), principal: char.repeat(64), conversationKey: "fixture-channel",
+    return issueScopedBusinessIdentity({ protocolActor: "fixture-user", realmKey: "f".repeat(64), principal: char.repeat(64), conversationKey: "fixture-channel",
       authRevision: "fixture-v1", permissions: char === "a" ? ["game-settings"] : [], store, storageOwnerKey: owner, dataRoot: join(directory, char, "data"),
       current: () => !active.signal.aborted, signal: active.signal });
   };
@@ -46,7 +46,7 @@ test("personal module routes reach the opaque archive without numeric QQ or netw
   const reads: string[] = [];
   const read = async (who: string) => { reads.push(who); throw new ProfileError("missing", "synthetic missing"); };
   const store = { requestSelectedContext: read, requestContext: read, savedRole: read, loginIdentity: read } as unknown as ReturnType<typeof createProfileStore>;
-  const scope = issueScopedBusinessIdentity({ realmKey: "f".repeat(64), principal: "c".repeat(64), conversationKey: "fixture-channel",
+  const scope = issueScopedBusinessIdentity({ protocolActor: "fixture-user", realmKey: "f".repeat(64), principal: "c".repeat(64), conversationKey: "fixture-channel",
     authRevision: "fixture-v1", store, storageOwnerKey: owner, dataRoot: directory, current: () => !active.signal.aborted, signal: active.signal });
   const module = createModule({ profileScope: scope, lockFile, signal: active.signal, hoyoTransport: async () => { throw new Error("unexpected network"); } });
   const routes = ["*角色", "*技能", "*卡片", "*混沌", "*虚构", "*末日", "*异相仲裁", "*货币战争", "*模拟宇宙", "*充值记录", "*月收入", "*在线时长", "*面板", "*希儿面板", "*更新面板", "#星铁抽卡记录", "#星铁逐抽记录", "#星铁更新抽卡记录", "#星铁抽卡链接", "*队伤 飞霄 托帕"];
