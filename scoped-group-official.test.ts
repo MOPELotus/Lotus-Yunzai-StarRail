@@ -39,7 +39,7 @@ test("official public reader uses caller credentials, fixed target and ephemeral
     }});
     expect(await reader(f.entry,f.scope.signal)).toMatchObject({kind:"snapshot",source:"official-public",snapshot:{uid:"100000202",source:"miyoushe",avatars:[{id:"1302"}]}});
     expect(requests).toBe(1);
-    expect(await reader({...f.entry,role:{...f.entry.role,gameBiz:"hkrpg_global",region:"prod_official_usa"}},f.scope.signal)).toEqual({kind:"not-listed"});
+    expect(await reader({...f.entry,role:{...f.entry.role,gameBiz:"hkrpg_global",region:"prod_official_usa"}},f.scope.signal)).toEqual({kind:"failed",fallback:true});
     expect(requests).toBe(1);
   }finally{await rm(f.root,{recursive:true,force:true});}
 });
@@ -90,4 +90,26 @@ test("actual official authentication failures never use the local-missing fallba
   }
   expect(called).toBe(3);
  }finally{await rm(f.root,{recursive:true,force:true});}
+});
+
+test("same-realm overseas public panels retain HoYoLAB and never send overseas credentials to domestic targets", async () => {
+  const f = await fixture();
+  try {
+    const base = await f.scope.store.requestSelectedContext(f.scope.owner, 1, "sr");
+    const overseas = { ...base, role: { ...base.role, uid: "600000101", region: "prod_official_asia", gameBiz: "hkrpg_global" },
+      international: { cookie: "ltuid_v2=81;ltoken_v2=fixture", passportCookie: "", language: "zh-cn", deviceId: "fixture-device", accountId: "81", realm: "SG", game: "sr" } } as typeof base;
+    const scope = issueScopedBusinessIdentity({ protocolActor: "fixture-user", authRevision: "fixture-os", principal: f.scope.principal,
+      realmKey: f.scope.realmKey, conversationKey: f.scope.conversationKey, dataRoot: f.root, storageOwnerKey: f.scope.owner,
+      store: { ...f.scope.store, requestSelectedContext: async () => overseas }, current: () => f.scope.current(), signal: f.scope.signal });
+    let requests = 0;
+    const reader = createScopedStarRailOfficialReader(scope, { fetchPublicStarRailPanel: async (caller, target) => {
+      requests++; expect(caller.international?.accountId).toBe("81"); expect(caller.role.uid).toBe("600000101");
+      expect(target.uid).toBe("700000202");
+      return { revision: caller.revision, avatars: [] };
+    } });
+    expect(await reader({ ...f.entry, role: { uid: "700000202", region: "prod_official_eur", gameBiz: "hkrpg_global" } }, scope.signal))
+      .toMatchObject({ kind: "snapshot", source: "official-public", snapshot: { uid: "700000202", source: "hoyolab" } });
+    expect(await reader(f.entry, scope.signal)).toEqual({ kind: "failed", fallback: true });
+    expect(requests).toBe(1);
+  } finally { f.scope.abort(); await rm(f.root, { recursive: true, force: true }); }
 });

@@ -41,7 +41,9 @@ export function createScopedStarRailOfficialReader(scope:ScopedBusinessIdentity,
       return {kind:"failed",fallback:error instanceof ProfileError && ["missing","login-required","role-missing"].includes(error.code)};
     }
     await verifyAuthority();
-    if(caller.game!=="sr" || !["hkrpg_cn","hkrpg_global"].includes(caller.role.gameBiz) || caller.role.gameBiz!==entry.role.gameBiz) return {kind:"not-listed"};
+    if(caller.game!=="sr" || !["hkrpg_cn","hkrpg_global"].includes(caller.role.gameBiz) || !["hkrpg_cn","hkrpg_global"].includes(entry.role.gameBiz)) return {kind:"failed",fallback:false};
+    // No applicable official caller: an independent anonymous showcase may still be public.
+    if(caller.role.gameBiz!==entry.role.gameBiz) return {kind:"failed",fallback:true};
     let expectedRevision=caller.revision;
     const accountIdentity=(source:ProfileRequestContext)=>JSON.stringify([source.qq,source.profileId,source.account.stuid,source.account.ltuid,source.account.mid,source.international?.accountId,source.international?.realm]);
     const initialIdentity=accountIdentity(caller);
