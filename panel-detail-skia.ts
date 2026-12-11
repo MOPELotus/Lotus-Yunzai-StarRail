@@ -6,7 +6,7 @@ import { layoutTrialDamageTitles, trialDamageTitleLineHeight } from "../../lib/p
 // Native drawing of the Star Rail profile-detail layout. Geometry and artwork follow
 // the fixed MIT Miao reference in panel-theme/character/profile-detail.{html,css}.
 import { Canvas, type CanvasRenderingContext2D as Context } from "skia-canvas";
-import { fill, image, picture, relicPortrait, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
+import { extraEidolonBorder, fill, image, picture, relicPortrait, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
 import type { makePanelDetailCard } from "./panel-card.ts";
 import { formatStarRailDamageChange } from "./panel-damage.ts";
 import { renderStarRailCard } from "./render-card.ts";
@@ -163,6 +163,7 @@ export async function renderStarRailPanelDetail(model: Model, theme: string, mod
     measure.font = `18px ${font.body}`;
     const soul = $t("panel-detail-skia.text_70593aa83c", { "cons": data.cons }), soulWidth = Math.ceil(measure.measureText(soul).width) + 12;
     fill(ctx, soulColors[Number(data.cons)] ?? soulColors[0]!, 580 - soulWidth, 79, soulWidth, 21, 4);
+    extraEidolonBorder(ctx, Boolean(data.exCons), 580 - soulWidth, 79, soulWidth, 21, 4);
     text(soul, 580 - soulWidth / 2, 90, 18, white, "center");
     text(`UID ${model.uid} - Lv.${data.level}`, 574 - soulWidth, 90, 18, white, "right");
     ctx.restore();

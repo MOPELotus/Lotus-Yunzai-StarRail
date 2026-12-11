@@ -3,7 +3,7 @@ import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { Canvas, type CanvasRenderingContext2D as Context, type Image } from "skia-canvas";
 import { renderPng } from "@lotus-yunzai/skia";
-import { fill, image, picture, relicPortrait, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
+import { extraEidolonBorder, fill, image, picture, relicPortrait, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
 import type { makePanelRelicCard, makePanelRelicListCard } from "./panel-card.ts";
 
 type ListModel = Awaited<ReturnType<typeof makePanelRelicListCard>>;
@@ -210,6 +210,7 @@ export async function renderStarRailRelicMark(model: MarkModel, theme: string, m
     picture(ctx, hero, -545, 0, 1400, 520);
     text(data.name, 640, 51, 50, white, "right", false, true, 600);
     fill(ctx, soulColors[Number(data.cons)] ?? soulColors[0], 600, 79, 40, 21, 4);
+    extraEidolonBorder(ctx, Boolean(data.exCons), 600, 79, 40, 21, 4);
     text($t("panel-relic-skia.text_70593aa83c", { "cons": data.cons }), 620, 90, 18, white, "center");
     text(`UID ${model.uid} - Lv.${data.level}`, 594, 90, 18, white, "right");
     const summaryHeight = ranking.incomplete ? 128 : 103;

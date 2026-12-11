@@ -41,7 +41,7 @@
           </div>
         </div>
         <div class="td td-lv">{{avatar.level ?? '—'}}</div>
-        <div class="td td-cons"><span class="cons avatar cons-{{avatar.cons}}">{{avatar.cons ?? '—'}}</span></div>
+        <div class="td td-cons"><span class="cons avatar cons-{{avatar.cons}} {{avatar.exCons ? 'has-ex-cons' : ''}}">{{avatar.cons ?? '—'}}</span></div>
         {{set talentLvMap = [0,1,1,1,2,2,3,3,3,4,5]}}
         {{set talentALvMap = [0,1,1,2,3,4,5]}}
         {{each avatar.talent skill skillIndex}}

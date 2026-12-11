@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { normalizePanel, readLegacyPanel, readStarRailExtraEidolon, type PanelAvatar } from "../panel-model.ts";
-import { makePanelDetailCard, readTheme } from "../panel-card.ts";
+import { makePanelDetailCard, makePanelListCards, makePanelPracticeCards, makePanelRelicCard, readTheme } from "../panel-card.ts";
 import { builtinResourceDirectory } from "../../../lib/builtin-resources.ts";
 import { parseEquipmentChange } from "../panel-equipment.ts";
 import { calculateStarRailPersonalDamage } from "../panel-damage.ts";
@@ -74,6 +74,14 @@ test("官方ex_ranks数组通过归一化进入真实奇缘伤害及面板投影
     new AbortController().signal, { localOnly: true, builtInPortraitOnly: true });
   expect(model.data).toMatchObject({ name: "景元", cons: unchanged.rank, exCons: 1 });
   expect(model.data.imgs.consEx).toContain("cons-ex.webp");
+  const theme = await readTheme(builtinResourceDirectory("games/miao"));
+  const signal = new AbortController().signal;
+  const [list] = await makePanelListCards(snapshot, theme, 1, signal, false, true);
+  const [practice] = await makePanelPracticeCards(snapshot, theme, signal, undefined);
+  const relic = await makePanelRelicCard(snapshot, avatar, theme, signal, true);
+  expect(list?.chars[0]).toMatchObject({ cons: unchanged.rank, exCons: 1 });
+  expect(practice?.avatars[0]).toMatchObject({ cons: unchanged.rank, exCons: 1 });
+  expect(relic?.data).toMatchObject({ cons: unchanged.rank, exCons: 1 });
   expect(avatar.id).toBe(unchanged.id);
   expect(avatar.skills).toEqual(unchanged.skills);
   expect(unchanged.exCons).toBeUndefined();

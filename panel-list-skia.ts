@@ -3,7 +3,7 @@ import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { Canvas } from "skia-canvas";
 import { renderStarRailCard } from "./render-card.ts";
-import { fill, image, picture, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
+import { extraEidolonBorder, fill, image, picture, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
 import type { makePanelListCards } from "./panel-card.ts";
 
 type Model = Awaited<ReturnType<typeof makePanelListCards>>[number];
@@ -92,6 +92,7 @@ export async function renderStarRailPanelList(model: Model, theme: string, mode:
       ctx.restore();
       const badgeX = textX + nameWidth + 2;
       fill(ctx, soulColors[Number(character.cons)] ?? soulColors[0], badgeX, y + 70.5, badgeWidth, 13, 3);
+      extraEidolonBorder(ctx, Boolean(character.exCons), badgeX, y + 70.5, badgeWidth, 13, 3);
       text(cons, badgeX + badgeWidth / 2, y + 77, 10, "#fff", "center");
     }
     fill(ctx, "#0006", bodyX, footerTop, bodyWidth, 35);

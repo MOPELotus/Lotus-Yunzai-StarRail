@@ -672,7 +672,7 @@ export async function makePanelRelicCard(snapshot: PanelSnapshot, avatar: PanelA
   }));
   signal.throwIfAborted();
   return preparedModel(theme, "artis-mark", {
-    uid: snapshot.uid, element, splash, data: { name, elem: element, level: avatar.level ?? "—", cons: avatar.rank ?? "—" },
+    uid: snapshot.uid, element, splash, data: { name, elem: element, level: avatar.level ?? "—", cons: avatar.rank ?? "—", exCons: avatar.exCons ?? 0 },
     charCfg: score.charCfg, artisDetail: { ...score, artis: Object.fromEntries(parts) },
     attrMap: relicAttributeMap, artisKeyTitle,
   });

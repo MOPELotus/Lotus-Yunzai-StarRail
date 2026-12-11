@@ -3,7 +3,7 @@ import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { Canvas } from "skia-canvas";
 import { renderStarRailCard } from "./render-card.ts";
-import { fill, image, picture, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
+import { extraEidolonBorder, fill, image, picture, rounded, soulColors, styles, themeArt, typography } from "./panel-skia-theme.ts";
 import type { makePanelPracticeCards } from "./panel-card.ts";
 
 type Model = Awaited<ReturnType<typeof makePanelPracticeCards>>[number];
@@ -74,6 +74,7 @@ export async function renderStarRailPanelPractice(model: Model, theme: string, m
       text(row.level ?? "—", columnX[2]! + columns[2]! / 2, y + 18, 14, "#333", "center");
       const soulX = columnX[3]! + columns[3]! / 2;
       fill(ctx, soulColors[row.cons ?? 0] ?? soulColors[0], soulX - 8, y + 7, 16, 22, 4);
+      extraEidolonBorder(ctx, Boolean(row.exCons), soulX - 8, y + 7, 16, 22, 4);
       text(row.cons ?? "—", soulX, y + 18, 13, "#fff", "center");
       row.talent.forEach((skill, i) => {
         const x = columnX[4 + i]!, w = columns[4 + i]!;

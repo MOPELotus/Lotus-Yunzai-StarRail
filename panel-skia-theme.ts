@@ -22,6 +22,19 @@ export function fill(ctx: Context, color: string, x: number, y: number, w: numbe
   }
 }
 
+export function extraEidolonBorder(ctx: Context, active: boolean, x: number, y: number, w: number, h: number, radius: number) {
+  if (!active) return;
+  const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
+  ["#ff3366", "#ff9933", "#ffe600", "#33cc99", "#3399ff", "#cc33ff"].forEach((color, index) =>
+    gradient.addColorStop(index / 5, color));
+  ctx.save();
+  rounded(ctx, x + .75, y + .75, w - 1.5, h - 1.5, radius - .75);
+  ctx.strokeStyle = gradient;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function picture(ctx: Context, image: Image | undefined, x: number, y: number, w: number, h: number,
   fit: "contain" | "cover" = "contain", alignX = .5, alignY = .5) {
   if (!image) return;
