@@ -27,3 +27,5 @@
 ## 奇缘星魂彩框增量
 
 采用 Miao 原上游 [`af93a8fe6d1aa1c1b74efa7ee94c6832068d8178`](https://github.com/yoimiya-kokomi/miao-plugin/commit/af93a8fe6d1aa1c1b74efa7ee94c6832068d8178)（MIT）的奇缘星魂彩框设计，适配列表、练度、详情与遗器评分的 HTML 及原生渲染器；补齐遗器评分中的 `exCons` 投影，奇缘状态与普通星魂等级保持独立。日历使用官方公告明确起止时间，未采用上游固定周期推算。
+
+参考 https://github.com/TsukinaKasumi/StarRail-plugin/commit/6e0401594934d2e375337babe92a8688c8b60704（Apache-2.0）。采用既有挑战和模拟宇宙的奇缘字段投影与彩框并复用本项目解析器，仅使用当前战绩携带的状态，不跨时间使用面板缓存推断历史记录；普通星魂等级不变，4.7数据由既有Miao体系提供。

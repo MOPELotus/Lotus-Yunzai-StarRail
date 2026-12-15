@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { loadOfficialArtwork } from "@lotus-yunzai/account";
 import { nativeImageRasterScale, renderPng } from "@lotus-yunzai/skia";
 import { FontLibrary, loadImage, type CanvasRenderingContext2D as Context, type Image } from "skia-canvas";
-import { fill, picture, styles } from "./panel-skia-theme.ts";
+import { extraEidolonBorder, fill, picture, styles } from "./panel-skia-theme.ts";
 import type { RogueCard, RogueTile } from "./rogue-model.ts";
 
 const width = 760;
@@ -80,6 +80,7 @@ export async function renderStarRailRogue(card: RogueCard, signal: AbortSignal, 
       const maxWidth = width - (textX - x) - 10;
       write(stat ? data.detail : data.name, textX, top + 18, stat ? 20 : 16, gold, "left", stat, false, maxWidth);
       write(stat ? data.name : data.detail, textX, top + 39, 13, silver, "left", false, false, maxWidth);
+      extraEidolonBorder(ctx, Boolean(data.exCons), x, top, width, height, 4);
     };
   }
   function tiles(list: readonly RogueTile[], columns: number, stat = false) {

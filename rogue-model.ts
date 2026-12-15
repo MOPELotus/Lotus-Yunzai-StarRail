@@ -3,6 +3,7 @@ import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { gameCommandProfileId, normalizeProfileRoleArtworkUrl } from "@lotus-yunzai/account";
 import names from "./challenge-character-names.json";
+import { readStarRailExtraEidolon } from "./panel-model.ts";
 
 type Row = Record<string, unknown>;
 type Range = "current" | "previous";
@@ -45,6 +46,7 @@ export interface RogueTile {
   readonly icon?: string;
   readonly secondaryIcon?: string;
   readonly rarity?: number;
+  readonly exCons?: number;
 }
 export interface RogueSection {
   readonly name: string;
@@ -120,6 +122,7 @@ function avatars(input: unknown): RogueTile[] {
     name: readable(avatar.name) ?? characters[String(avatar.id ?? avatar.avatar_id)] ?? $t("rogue-model.text_c47b54e84e"),
     detail: lines([tag("Lv.", avatar.level), tag($t("rogue-model.text_9bd2d5af77"), avatar.rank), readable(avatar.element)]).join(" · "),
     icon: icon(avatar.icon), rarity: typeof avatar.rarity === "number" ? avatar.rarity : undefined,
+    exCons: readStarRailExtraEidolon(avatar, String(avatar.id ?? avatar.avatar_id ?? "")),
   }));
 }
 

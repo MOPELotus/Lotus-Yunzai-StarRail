@@ -9,6 +9,7 @@ import { Canvas, FontLibrary, loadImage, type CanvasGradient, type Image } from 
 import { loadStarRailChallengePortraits, type ChallengePortraitOptions } from "./challenge-portraits.ts";
 import { starRailChallengeThemeDirectory } from "./challenge-theme.ts";
 import type { ChallengeResult } from "./challenge-model.ts";
+import { extraEidolonBorder } from "./panel-skia-theme.ts";
 
 const readArt = withReadRetries((url, init) => fetch(url, init));
 
@@ -282,7 +283,9 @@ export async function renderStarRailAbyss(data: ChallengeData, signal: AbortSign
             rect(x + 84, top, 57, 27, rank >= 5 ? "#af533f" : rank >= 3 ? "#3d8d6c" : rank > 0 ? "#477fa9" : "rgba(10,18,35,0.68)", 2)
             text($t("challenge-card.text_c0985f1db5", { "rank": avatar.rank }), x + 84, top + 5, 16, WHITE, 57, "center", true)
           }
-          ctx.restore(); text(avatar.name || $t("challenge-card.text_89a31344ea"), x, top + 164, 17, WHITE, 141, "center")
+          ctx.restore();
+          extraEidolonBorder(ctx, Boolean(avatar.exCons), x, top, 141, 157, 2);
+          text(avatar.name || $t("challenge-card.text_89a31344ea"), x, top + 164, 17, WHITE, 141, "center")
         }
         if (!node.avatars?.length) text($t("challenge-card.text_82b8ea560a"), 62, y + teamTop + 54, 20, MUTED, 636, "center")
         item.buffLines.forEach((value, i) => text(value, 62, y + teamTop + item.rows * 195 + 12 + i * 25, 17, MUTED, 624))

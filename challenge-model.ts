@@ -5,6 +5,7 @@ const $t = createTextTranslator("starrail", messageCatalog.messages);
 // core/render/starrail-abyss.js. Source and asset details are in README.md.
 import { gameCommandProfileId, MAX_PROFILE_ID } from "@lotus-yunzai/account";
 import type { StarRailChallengeKind, StarRailChallengeOptions, StarRailChallengePeriod } from "@lotus-yunzai/hoyo-client";
+import { readStarRailExtraEidolon } from "./panel-model.ts";
 
 const words = /^(?:#星铁|\*)(往期|上期|本期|最新|当期)?(简易)?(深渊|忘却之庭|忘却|混沌回忆|混沌|虚构叙事|虚构|末日幻影|末日|异相仲裁|异乡|异相|异向|仲裁)\s*([1-9]\d{0,2})?$/u;
 const labels = { hall: $t("challenge-model.text_59977c7f79"), story: $t("challenge-model.text_d66b949b63"), boss: $t("challenge-model.text_8dae72d970"), peak: $t("challenge-model.text_fdc6c58c58") } as const;
@@ -93,6 +94,7 @@ function avatar(row: Json, names: NameLookup) {
   return {
     id, name: text(row.name_mi18n) || text(row.name) || names(String(id)) || (id ? $t("challenge-model.text_74ec23c7dc", { "id": id }) : ""),
     icon: text(row.icon, 2048), rarity: number(row.rarity, 5), rank: number(row.rank, 6), level: number(row.level, 100),
+    exCons: readStarRailExtraEidolon(row, String(id)),
   };
 }
 
