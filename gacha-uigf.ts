@@ -48,7 +48,7 @@ type ExportInfo = {
 export type StarRailUigfDocument =
   | { readonly info: ExportInfo & { readonly srgf_version: "v1.0"; readonly uid: string;
       readonly lang: string; readonly region_time_zone: number }; readonly list: readonly WireRow[] }
-  | { readonly info: ExportInfo & { readonly version: "v4.1" };
+  | { readonly info: ExportInfo & { readonly version: "v4.2" };
       readonly hkrpg: readonly [{ readonly uid: string; readonly lang?: string; readonly timezone: number;
         readonly list: readonly WireRow[] }] };
 
@@ -240,5 +240,5 @@ export function exportStarRailUigf(archive: StarRailUigfArchive, options: StarRa
     return { info: { ...info, uid, lang, region_time_zone: timezone, srgf_version: "v1.0" }, list };
   }
   if (lang && !languages.has(lang)) throw new TypeError($t("gacha-uigf.text_5585ac3950"));
-  return { info: { ...info, version: "v4.1" }, hkrpg: [{ uid, timezone, ...(lang ? { lang } : {}), list }] };
+  return { info: { ...info, version: "v4.2" }, hkrpg: [{ uid, timezone, ...(lang ? { lang } : {}), list }] };
 }
