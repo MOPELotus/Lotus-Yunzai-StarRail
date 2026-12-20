@@ -32,3 +32,8 @@
 
 
 原神与崩坏：星穹铁道的标准导出默认标记为 UIGF v4.2，保留旧版读取、UIGF v2.3 及 SRGF 兼容逻辑。版本标记调整仅参考 [kissnavel/genshin 的 95b279a](https://github.com/kissnavel/genshin/commit/95b279a97c55a5c7b5ef3121707d08e4fc9df05e) 和 [f6b0ae5](https://github.com/kissnavel/genshin/commit/f6b0ae5f74d9c9ba63e2ae541a4c42e546795545)，许可沿用原模块声明。
+
+
+## 2026-12-20
+
+本轮星铁改动已采用 [yoimiya-kokomi/miao-plugin `e7fa3fef6d102775e63d7824dfdaf0fef70ebe91`](https://github.com/yoimiya-kokomi/miao-plugin/tree/e7fa3fef6d102775e63d7824dfdaf0fef70ebe91) 中对应砂金•戏浪评分权重调整范围的增量，未采用全部上游改动。

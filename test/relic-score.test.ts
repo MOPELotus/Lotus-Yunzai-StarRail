@@ -17,6 +17,13 @@ const legacy = readLegacyPanel(uid, { uid, avatars: { "1302": {
   },
 } } }).avatars[0]!;
 
+test("砂金•戏浪沿用速度双暴并补充充能、生命及防御权重", () => {
+  const score = scoreStarRailRelics({ ...legacy, id: "1513", name: "砂金•戏浪" }, {
+    name: "砂金•戏浪", abbr: "戏浪", element: "量子", base: { hp: 1300, atk: 600, def: 500 },
+  })!;
+  expect(score.charWeight).toMatchObject({ hp: 10, def: 10, speed: 100, cpct: 100, cdmg: 100, recharge: 100 });
+});
+
 test("matches per-character relic commands and keeps real draw logs separate", () => {
   expect(parsePanelCommand("#星铁三月遗器2")).toEqual({ type: "relics", profileId: 2, name: "三月" });
   expect(parsePanelCommand("*托帕&账账圣遗物 4")).toEqual({ type: "relics", profileId: 4, name: "托帕&账账" });
