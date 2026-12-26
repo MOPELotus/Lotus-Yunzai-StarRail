@@ -1,3 +1,4 @@
+import { samePath } from "../../../packages/storage/private-path.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
 import messageCatalog from "../i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -34,7 +35,7 @@ async function publish(root: string, output: string, bytes: Uint8Array, signal?:
     await mkdir(directory, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "EEXIST") throw error;
     });
-    if (!(await lstat(directory)).isDirectory() || await realpath(directory) !== directory) throw new Error($t("simulation.reincarnation-theme.text_6189f7cd00"));
+    if (!(await lstat(directory)).isDirectory() || !samePath(await realpath(directory), directory)) throw new Error($t("simulation.reincarnation-theme.text_6189f7cd00"));
   }
   const temporary = await mkdtemp(join(directory, ".relife-asset-"));
   try {

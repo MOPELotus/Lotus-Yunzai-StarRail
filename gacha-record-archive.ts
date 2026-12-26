@@ -1,3 +1,4 @@
+import { samePath } from "../../packages/storage/private-path.ts";
 import { isStarRailBusinessOwnerKey, starRailScopedArchiveOptions } from "./business-identity.ts";
 import type { GameCommandIdentity } from "../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
@@ -84,7 +85,7 @@ async function locateLegacy(directory: string, segments: readonly string[]): Pro
     path = join(path, segment);
     const info = await readStat(path);
     if (!info) return;
-    if (!info.isDirectory() || await realpath(path) !== path) corrupt($t("gacha-record-archive.text_d995ef5a75"));
+    if (!info.isDirectory() || !samePath(await realpath(path), path)) corrupt($t("gacha-record-archive.text_d995ef5a75"));
   }
   return path;
 }
@@ -160,7 +161,7 @@ async function readLegacy(directory: string, source: "legacy" | "backup" | "inde
       records.push(row);
     }
   }
-  if (await realpath(path) !== path) changedLegacy();
+  if (!samePath(await realpath(path), path)) changedLegacy();
   for (const [file, original] of fingerprints) {
     const current = await readStat(file);
     if (original ? !sameFile(original, current) : current !== undefined) changedLegacy();

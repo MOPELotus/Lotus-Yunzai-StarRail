@@ -1,3 +1,4 @@
+import { samePath } from "../../packages/storage/private-path.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -41,7 +42,7 @@ async function readLocal(path: string, maximum: number, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const expected = await entry(path);
   if (!expected?.isFile() || expected.nlink !== 1 || !expected.size || expected.size > maximum ||
-      await realpath(path) !== path) return;
+      !samePath(await realpath(path), path)) return;
   const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
   try {
     const same = async () => {
@@ -57,7 +58,7 @@ async function readLocal(path: string, maximum: number, signal?: AbortSignal) {
       if (!bytesRead) return;
       start += bytesRead;
     }
-    if (await same() && await realpath(path) === path) return bytes;
+    if (await same() && samePath(await realpath(path), path)) return bytes;
   } finally {
     await handle.close();
   }
@@ -110,11 +111,11 @@ async function store(root: string, path: string, bytes: Buffer, signal?: AbortSi
     await mkdir(directory, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "EEXIST") throw error;
     });
-    if (!(await entry(directory))?.isDirectory() || await realpath(directory) !== directory) return false;
+    if (!(await entry(directory))?.isDirectory() || !samePath(await realpath(directory), directory)) return false;
   }
   const parent = dirname(path);
   await mkdir(parent, { mode: 0o700, recursive: true });
-  if (!(await entry(parent))?.isDirectory() || await realpath(parent) !== parent) return false;
+  if (!(await entry(parent))?.isDirectory() || !samePath(await realpath(parent), parent)) return false;
   signal?.throwIfAborted();
   const stage = await mkdtemp(join(parent, ".challenge-theme-"));
   try {

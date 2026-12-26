@@ -1,3 +1,4 @@
+import { samePath } from "../../../packages/storage/private-path.ts";
 import { isScopedBusinessIdentity, type GameCommandIdentity } from "../../../lib/scoped-business-identity.ts";
 import { starRailScopedArchiveOptions } from "../business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../packages/i18n/index.ts";
@@ -36,7 +37,7 @@ export async function lockWarpReincarnation(directory: string, qq: string, lock:
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const root = join(await realpath(directory), "reincarnation-locks");
   await mkdir(root, { recursive: true, mode: 0o700 });
-  if (!(await lstat(root)).isDirectory() || await realpath(root) !== root) {
+  if (!(await lstat(root)).isDirectory() || !samePath(await realpath(root), root)) {
     throw new Error($t("simulation.store.text_a1c2705ac8"));
   }
   return lock(join(root, `${qq}.sqlite`), $t("simulation.store.text_3a05b5ee50"));

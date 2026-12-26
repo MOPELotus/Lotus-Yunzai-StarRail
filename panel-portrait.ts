@@ -1,3 +1,4 @@
+import { samePath } from "../../packages/storage/private-path.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
@@ -41,7 +42,7 @@ export function isStarRailLocalPanelPhoto(value: unknown): value is StarRailLoca
 
 async function portraitBytes(file: string) {
   try {
-    if (await realpath(dirname(file)) !== dirname(file)) return;
+    if (!samePath(await realpath(dirname(file)), dirname(file))) return;
     const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const info = await handle.stat();
@@ -95,7 +96,7 @@ export async function readStarRailLocalPanelPhoto(theme: string, photo: StarRail
 
 async function galleryFiles(base: string, name: string) {
   const folder = join(base, name);
-  const nested = await realpath(folder).catch(() => undefined) === folder
+  const nested = samePath(await realpath(folder).catch(() => undefined), folder)
     ? await readdir(folder, { withFileTypes: true }).catch(() => []) : [];
   return [
     ...extensions.map(extension => join(base, name + extension)),
