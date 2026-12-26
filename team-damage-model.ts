@@ -12,11 +12,17 @@ export function parseStarRailTeamDamage(message: string) {
   const prefix = spellings.exec(message);
   if (!prefix) return;
   let body = message.slice(prefix[0].length);
+  const enemyChoices = [...body.matchAll(/(?:^|\s)(敌人[:：])([^\s]*)/gu)];
+  const enemyChoice: { readonly enemyId?: string; readonly enemyChoiceInvalid?: true } = enemyChoices.length
+    ? enemyChoices.length === 1 && /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(enemyChoices[0]![2]!)
+      ? { enemyId: enemyChoices[0]![2]! } : { enemyChoiceInvalid: true }
+    : {};
+  if (enemyChoices.length) body = body.replace(/(?:^|\s)敌人[:：][^\s]*/gu, " ").trimEnd();
   const front = /^(\d+)(?!\d)/u.exec(body);
   const back = front || /(?:lv|等级)\s*\d+$/iu.test(body) ? undefined
     : /(?:\s*档案\s*|(?<![a-zA-Z.\d])\s*)([1-9]\d{0,2})$/u.exec(body);
   const profileId = gameCommandProfileId("sr", front?.[1] ?? back?.[1]);
-  if (profileId < 1 || profileId > MAX_PROFILE_ID) return { profileId, detail: false, cycle: 5, enemies: 3, roles: [], uid: "" };
+  if (profileId < 1 || profileId > MAX_PROFILE_ID) return { profileId, detail: false, cycle: 5, enemies: 3, roles: [], uid: "", ...enemyChoice };
   if (front) body = body.slice(front[0].length);
   if (back) body = body.slice(0, back.index);
   const explicit = /^\s+([1-9]\d{7,9})(?!\d)/u.exec(body);
@@ -27,7 +33,7 @@ export function parseStarRailTeamDamage(message: string) {
   const enemies = Number(enemy.exec(body)?.[1] ?? 3);
   const roles = body.replaceAll(round, " ").replaceAll(enemy, " ").split(/[\s,，、。|｜]+/u).filter(Boolean);
   return { profileId, detail: !!prefix[1], cycle: Math.min(20, Math.max(1, Number(cycles?.[1] ?? cycles?.[2] ?? 5))),
-    enemies, roles, uid: explicit?.[1] ?? "" };
+    enemies, roles, uid: explicit?.[1] ?? "", ...enemyChoice };
 }
 
 export type TeamDamageCommand = NonNullable<ReturnType<typeof parseStarRailTeamDamage>>;

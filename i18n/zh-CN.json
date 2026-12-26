@@ -3808,7 +3808,13 @@
     "pay-log.product.upgrade.sr": "荣勋授章",
     "pay-log.product.tier": "{amount} {unit}",
     "pay-log.unit.sr": "古老梦华",
-    "pay-log.name.sr": "星铁"
+    "pay-log.name.sr": "星铁",
+    "team-damage-command.enemy-ability.invalid": "敌人参数格式错误：最多只能指定一次“敌人:<id>”（兼容全角冒号），且 id 不能为空、仅支持小写字母、数字、下划线和连字符（长度 1–64，须以字母或数字开头）。",
+    "team-damage-command.enemy-ability.missing": "未找到部署者预置的敌人模型“{id}”，请确认对应文件已放置。",
+    "team-damage-command.enemy-ability.unreadable": "敌人模型“{id}”文件不安全、已损坏或超出大小限制，无法读取。",
+    "team-damage-command.enemy-ability.unsupported": "敌人模型“{id}”包含当前引擎不支持的任务，已拒绝计算，不会自动回退为默认沙包。",
+    "team-damage-command.enemy-ability.selected": "当前使用部署者预置的自定义敌人模型“{id}”（非内置真实敌人库，亦不代表真实 Boss 实测结果）",
+    "team-damage-card.custom-enemy-note": "自定义敌人模型与自动行动策略，数值仅供参考"
   },
   "parameters": {
     "account-report-renderer.text_47c5c11c00": {

@@ -32,6 +32,7 @@ export interface TeamDamageReport {
   readonly statNames: readonly string[];
   readonly engine: string;
   readonly warnings: readonly string[];
+  readonly customEnemyId?: string;
 }
 
 const width = 720, inset = 14, innerWidth = width - inset * 2, scale = 4;
@@ -222,7 +223,7 @@ function renderLayout(report: TeamDamageReport, faces: readonly (Image | undefin
     ctx.save();
     ctx.shadowColor = "#130d1b"; ctx.shadowBlur = 3 * scale; ctx.shadowOffsetY = scale;
     type(ctx, $t("team-damage-card.text_beddeb03cf", { "engine": report.engine }), width / 2, footer + 10, 14, gold);
-    type(ctx, $t("team-damage-card.text_aed1e51df2"), width / 2, footer + 30, 14, gold);
+    type(ctx, $t(report.customEnemyId ? "team-damage-card.custom-enemy-note" : "team-damage-card.text_aed1e51df2"), width / 2, footer + 30, 14, gold);
     type(ctx, $t("team-damage-card.text_00dfd4ad2c"), width / 2, footer + 50, 14, "#fff");
     ctx.restore();
   });

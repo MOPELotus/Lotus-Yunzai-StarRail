@@ -13,6 +13,7 @@ import { calculateTeamDamage, starRailTeamCatalog, starRailTeamCones, starRailTe
   type TeamSimulationMember } from "./team-damage-runtime.ts";
 import { projectTeamOwnedPanel } from "./team-owned-panel.ts";
 import { starRailTraceOwner } from "./panel-trace-refresh.ts";
+import { readStarRailEnemyAbility, StarRailEnemyAbilityError } from "./team-enemy-ability.ts";
 
 const statNames = [$t("team-damage-command.text_d4b0baf955"), $t("team-damage-command.text_15bccc3951"), $t("team-damage-command.text_b84ee11f4f"), $t("team-damage-command.text_0e14d148b4"), $t("team-damage-command.text_092a6b7674"), $t("team-damage-command.text_84c7536950")];
 const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 });
@@ -27,7 +28,8 @@ function teamDamageReport(uid: string, command: TeamDamageCommand, team: readonl
   const timeline = result.actions.slice(0, 4).map(row => row.name).join(" → ");
   const turns = command.detail ? result.turns.slice(0, 8) : [];
   return { uid, profileId: command.profileId, summary, team, contribution, timeline, turns, statNames,
-    engine: starRailTeamEngine, warnings: result.warnings.slice(0, command.detail ? 4 : 2) };
+    engine: starRailTeamEngine, warnings: result.warnings.slice(0, command.detail ? 4 : 2),
+    ...(command.enemyId ? { customEnemyId: command.enemyId } : {}) };
 }
 
 interface Context {
@@ -40,7 +42,13 @@ interface Context {
 }
 
 export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof createProfileStore>,
-  readPanel: ReturnType<typeof createStarRailPersonalPanelReader>, lifecycle: AbortSignal) {
+  readPanel: ReturnType<typeof createStarRailPersonalPanelReader>, lifecycle: AbortSignal,
+  { enemyAbilityDirectory, calculate = calculateTeamDamage, render = renderStarRailTeamDamage, theme: loadTheme = readTheme }: {
+    readonly enemyAbilityDirectory?: string;
+    readonly calculate?: typeof calculateTeamDamage;
+    readonly render?: typeof renderStarRailTeamDamage;
+    readonly theme?: typeof readTheme;
+  } = {}) {
   let running = 0;
   return async function query(context: Context,
     command: TeamDamageCommand) {
@@ -54,12 +62,14 @@ export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof create
     }
     const profileId = command.profileId;
     if (profileId < 1 || profileId > MAX_PROFILE_ID) return $t("team-damage-command.text_68901e8078", { "MAX_PROFILE_ID": MAX_PROFILE_ID });
+    if (command.enemyChoiceInvalid) return $t("team-damage-command.enemy-ability.invalid");
     if (!command.roles.length) return $t("team-damage-command.text_0a6ba292fe");
     if (running >= 2) return $t("team-damage-command.text_c72814bac2");
     running++;
     const changed = $t("team-damage-command.text_a6a8149326");
     try {
       const qq = String(user);
+      const enemyAbility = command.enemyId ? await readStarRailEnemyAbility(command.enemyId, { directory: enemyAbilityDirectory, signal }) : undefined;
       const account = await profiles.requestSelectedContext(qq, profileId, "sr");
       const { uid, region, gameBiz } = account.role;
       if (command.uid && command.uid !== uid) return $t("team-damage-command.text_370919db22");
@@ -73,7 +83,7 @@ export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof create
       const owner = starRailTraceOwner(account, account.role);
       const [panelSource, theme] = await Promise.all([
         readPanel(qq, uid, owner).then(snapshot => ({ snapshot, unreadable: false }), () => ({ snapshot: undefined, unreadable: true })),
-        readTheme(undefined, { aliasRoot: starRailBusinessAliasRoot(profiles) }),
+        loadTheme(undefined, { aliasRoot: starRailBusinessAliasRoot(profiles) }),
       ]);
       const { snapshot, unreadable } = panelSource;
       const defaultSource = unreadable ? $t("team-damage-command.text_084e056f0b") : $t("team-damage-command.text_644ac819c8");
@@ -111,10 +121,14 @@ export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof create
         });
       }
       await verify();
-      const result = await calculateTeamDamage(members, command.cycle, command.enemies, signal);
+      const calculated = enemyAbility === undefined
+        ? await calculate(members, command.cycle, command.enemies, signal)
+        : await calculate(members, command.cycle, command.enemies, signal, { enemyAbility });
+      const result = command.enemyId ? { ...calculated,
+        warnings: [$t("team-damage-command.enemy-ability.selected", { id: command.enemyId }), ...calculated.warnings] } : calculated;
       await verify();
       const report = teamDamageReport(uid, command, team, result);
-      const file = await renderStarRailTeamDamage(report, theme.root, signal, verify, context.inlineImageByteLimit).catch(() => undefined);
+      const file = await render(report, theme.root, signal, verify, context.inlineImageByteLimit).catch(() => undefined);
       await verify();
       if (file) return [{ type: "image" as const, file }];
       return [
@@ -125,7 +139,10 @@ export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof create
         ...(report.timeline ? [$t("team-damage-command.text_fbcb52baf5", { "timeline": report.timeline })] : []),
         ...report.turns.flatMap(turn => [turn.title, ...turn.lines.slice(0, 2)]),
         ...report.warnings.map(note => $t("team-damage-command.text_dc2d9ae906", { "note": note })),
-        $t("team-damage-command.text_84523086f8", { "engine": report.engine }),
+        ...(command.enemyId ? [
+          $t("team-damage-card.text_beddeb03cf", { engine: report.engine }),
+          $t("team-damage-card.custom-enemy-note"),
+        ] : [$t("team-damage-command.text_84523086f8", { "engine": report.engine })]),
       ].join("\n");
     } catch (error) {
       if (signal.aborted) return [];
@@ -135,6 +152,7 @@ export function createStarRailTeamDamageQuery(profiles: ReturnType<typeof create
         if (error.code === "changed") return changed;
       }
       if (error instanceof TeamDamageError) return error.message;
+      if (error instanceof StarRailEnemyAbilityError) return $t(`team-damage-command.enemy-ability.${error.code}`, { id: error.id });
       return $t("team-damage-command.text_a0f7cf98b3");
     } finally {
       running--;
