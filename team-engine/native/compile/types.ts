@@ -137,6 +137,7 @@ export interface EnemyBuild {
   readonly template: string;
   readonly id: string;
   readonly name?: string;
+  readonly ability?: unknown;
 }
 export interface StageBuild {
   readonly id: string;

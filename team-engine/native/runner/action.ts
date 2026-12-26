@@ -47,7 +47,7 @@ export function executeAction(runner: BattleRunner, source: ActorState, action: 
   );
   const energy = number(action.raw.energy_gain, runner.encounter.rules.energy[action.kind] ?? 0);
   if (energy) runner.grantEnergy(source, energy, { source: sourceId, actionId: action.id, reason: action.kind });
-  runner.applyActionEffects(source, action);
+  runner.applyActionEffects(source, action, initial);
   if (action.raw.cleanse_self) {
     for (const modifier of [...source.modifiers.values()]) {
       if (modifier.type === "debuff" && (modifier as ModifierWithDefinition).dispellable !== false) {
@@ -100,7 +100,7 @@ export function executeAction(runner: BattleRunner, source: ActorState, action: 
           if (action.raw.split === "even") {
             attack = { ...attack, scaling: multiplyScaling(attack.scaling, Math.max(1, members.filter(t => t.alive).length)) };
           }
-          resolveHit(runner, source, target, attack, segment, members.map(t => t.actor.id));
+          resolveActionHit(runner, source, target, attack, segment, members.map(t => t.actor.id));
         }
       }
     });
@@ -109,8 +109,8 @@ export function executeAction(runner: BattleRunner, source: ActorState, action: 
   return { target: initial, spentSkillPoints };
 }
 
-function resolveHit(runner: BattleRunner, source: ActorState, target: ActorState, action: ResolvedAction,
-  segment: number, hitTargets: readonly string[]): void {
+export function resolveActionHit(runner: BattleRunner, source: ActorState, target: ActorState, action: ResolvedAction,
+  segment: number, hitTargets: readonly string[]): number {
   const { rules } = runner.encounter;
   const template = runner.actorTemplate(source.actor.id);
   const skillLevel = template.skillLevels[action.levelKey] ?? template.skillLevels.ultimate ?? 10;
@@ -128,7 +128,7 @@ function resolveHit(runner: BattleRunner, source: ActorState, target: ActorState
     source: source.actor.id, target: target.actor.id, action_id: action.id,
     action_type: action.kind, is_critical: Boolean(result.node.isCrit) };
   const changed = runner.waterfall("before_take_damage", event);
-  if (changed.cancel) return;
+  if (changed.cancel) return 0;
   const amount = number(changed.amount, result.value);
   const overflow = runner.mechanics.absorbHit?.(target, amount, source) ?? amount;
   target.currentHp -= overflow;
@@ -151,6 +151,7 @@ function resolveHit(runner: BattleRunner, source: ActorState, target: ActorState
   }
   runner.emit("after_being_hit", { ...event, amount, absorbed: amount - overflow, seg_index: segment,
     actor_type: template.kind, hit_targets: hitTargets, primary_target: hitTargets[0] ?? "" });
+  return amount;
 }
 
 export function applyHitToughness(runner: BattleRunner, source: ActorState, target: ActorState, action: CompiledAction,

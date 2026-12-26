@@ -82,13 +82,14 @@ async function readWorkerStream(stream: ReadableStream<Uint8Array>, signal: Abor
   }
 }
 
-export async function calculateTeamDamage(roles: readonly TeamSimulationMember[], cycle: number, enemies: number, cancellation: AbortSignal) {
+export async function calculateTeamDamage(roles: readonly TeamSimulationMember[], cycle: number, enemies: number, cancellation: AbortSignal,
+  options: { readonly enemyAbility?: unknown } = {}) {
   cancellation.throwIfAborted();
   if (!(await Bun.file(workerFile).exists())) throw new TeamDamageError($t("team-damage-runtime.text_a7fa433e67"));
   cancellation.throwIfAborted();
   const timeout = AbortSignal.timeout(8_000);
   const signal = AbortSignal.any([cancellation, timeout]);
-  const bytes = JSON.stringify({ roles, cycle, enemies });
+  const bytes = JSON.stringify({ roles, cycle, enemies, enemyAbility: options.enemyAbility });
   const child = Bun.spawn([process.execPath, "--no-env-file", workerFile], {
     cwd: workerRoot, env: { LANG: "C.UTF-8" }, stdin: new Blob([bytes]), stdout: "pipe", stderr: "ignore",
   });

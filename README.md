@@ -292,3 +292,30 @@ QQBot 查询使用宿主实时成员和已关联角色的公开展示，不读�
 原神与星铁面板会按当前展示的角色与装备参数，匿名请求 Ark 计算伤害及圣遗物/遗器排名：固定使用 update:0 与虚拟 UID，不发送真实 QQ、UID 或 Cookie，也不写入公开排名；图表恢复红色位置标记、分数、全服名次与前百分比。原神伤害分数以榜首 100 归一展示，装备评分保留原分数坐标；本地换装与预设分别按实际配装独立计算，不借用原角色或他人结果；接口未能取得排名时不伪造位置，正常面板仍可显示。
 
 - **星穹铁道**：包含 UID 与昵称、角色头像日期卡、开拓力进度、委托角色与剩余时间及其他已有统计。
+
+## 敌方主动技能导入
+
+本模块的敌方主动技能导入适配自 HSR_Nous cdae2b35da0b3f5f4ece3f8eedd83f247cb1247b（MIT）；既有队伤规则、角色继续固定00185dd，默认聊天假人保持不变。
+
+本模块用于在 Lotus-Yunzai 中导入受限的星铁敌人所选主动技能（`triggers`），并保留默认聊天假人逻辑。
+
+**支持范围与限制**
+
+- 支持解析任务树、`Postfix`、动态值/条件、直接伤害、静态替换减益以及 `sequence`、`cooldown`、`initial_cooldown`。
+- 遇到未知节点、目标、属性或生命周期时，将输出明确路径诊断并拒绝整包。
+- 规模与安全上限：512KiB、64 数据层、60000 节点、4096 展开任务、32 引用层，检测并拒绝循环引用。
+- 原始数据须由用户提供获准资料，本仓库不捆绑真实敌库且不自动联网；未接入 `ConfigAI` 全行为树、通用被动、全阶段、召唤及复杂 `modifier`。
+
+**输入包与示例**
+
+导入数据中只有 `enemy`、`skills`、`sources.character_config`、`sources.abilities` 为必须；`sources.modifiers` 按有引用 `modifier` 时提供；`triggers` 和 `policy` 为可选。显式指定 `triggers` 时只导入所选技能，省略则校验全部 `SkillList` 并拒绝不支持的 `Passive`。完整原创可运行示例见 [team-engine/native/enemy/fixtures/example.json](team-engine/native/enemy/fixtures/example.json)。
+
+**API 与 CLI**
+
+新 API 为 `calculateTeamDamage(roles, cycle, enemies, signal, { enemyAbility: bundle })`，worker 的 stdin JSON 支持可选字段 `enemyAbility: bundle`（返回既有队伤 JSON）。
+
+1. 导入校验（成功返回 `{ok:true,template,handled}`，失败返回 `{ok:false,unsupported:[{path,node_type,reason}]}` 并以状态码 1 退出，不输出半成品）：
+`bun team-engine/import-enemy-ability.ts /path/source-bundle.json`
+
+2. 队伤计算：
+`bun team-engine/worker.ts`

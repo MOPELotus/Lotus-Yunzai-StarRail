@@ -3767,7 +3767,8 @@
     "gacha.error.unsupported": "当前游戏版本或所选区服暂不支持",
     "gacha.error.render": "记录图片生成失败，可稍后重新尝试查询本地记录",
     "gacha.error.api-rejected": "官方接口拒绝了本次请求，已记录返回错误码",
-    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息"
+    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息",
+    "team-engine.native.worker-build.enemy_ability_scope": "仅支持受限的所选主动技能与基础策略导入，未包含通用被动、ConfigAI 全行为树、全阶段、召唤及复杂 modifier，且未捆绑真实敌库。"
   },
   "parameters": {
     "account-report-renderer.text_47c5c11c00": {

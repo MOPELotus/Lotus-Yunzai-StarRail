@@ -94,8 +94,11 @@ export function nativeMechanics({ panelCalibration, diagnose }: MechanicsOptions
         if (anchor === "owner_turn_end") resources.tickBanger(actor);
       },
       tickDots: actor => effects.tickDots(actor),
-      applyActionEffects(source, action) {
-        const payload = { actor: source.actor.id, action_id: action.id, action_type: action.kind };
+      applyActionEffects(source, action, target) {
+        const payload = { actor: source.actor.id, action_id: action.id, action_type: action.kind,
+          target: target?.actor.id ?? null };
+        const tasks = entries(action.raw.task_effects).map((_, index) => subMechanic(action, "task_effects." + index));
+        if (tasks.length) effects.chain(tasks, source, payload, false);
         for (const [n, definition] of entries(action.raw.apply_modifiers).entries()) {
           const targets = context.targets(definition.target ?? "self", source, payload);
           const data = subMechanic(action, "apply_modifiers." + n);

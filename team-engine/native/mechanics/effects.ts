@@ -6,7 +6,7 @@ import { consumeEnergy, heal, hitChance, isEnemy, settleDamage, type ActorState 
 import { entries, map, number, string, strings } from "../compile/library.ts";
 import type { CompiledAction, CompiledActor, Mechanic } from "../compile/types.ts";
 import type { BattleRunner } from "../runner/runner.ts";
-import { applyHitToughness, triggerBreak } from "../runner/action.ts";
+import { applyHitToughness, resolveActionHit, triggerBreak } from "../runner/action.ts";
 import type { EventPayload, EventUpdate } from "./events.ts";
 import type { HookContext } from "./context.ts";
 import { dataOf, subMechanic, type ModifierBook, type RuntimeModifier } from "./modifiers.ts";
@@ -448,6 +448,17 @@ export class HookEffects {
     const action = this.#attack({ ...model, raw: { ...raw, toughness_dmg: toughness } }, kind, damageType, [scaling]);
     const hitTargets = targets.map(readName);
     let total = 0;
+    if (raw.action_damage === true) {
+      const compiled = { ...action, id: actionId, toughness };
+      runner.damageEvent(() => {
+        for (const target of targets) if (target.alive) {
+          total += resolveActionHit(runner, source, target, compiled, chain.segment, hitTargets);
+        }
+      });
+      chain.segment++;
+      chain.last.actual_amount = total;
+      return;
+    }
     let elationInput: Record<string, unknown> | undefined;
     if (elation) {
       elationInput = { punchline_source: raw.punchline_source === undefined

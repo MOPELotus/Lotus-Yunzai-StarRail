@@ -13,6 +13,7 @@ export interface WorkerBuildRequest {
   readonly roles: readonly TeamSimulationMember[];
   readonly cycle: number;
   readonly enemies: number;
+  readonly enemyAbility?: unknown;
 }
 export interface PanelCalibration {
   readonly stats: Numbers;
@@ -152,6 +153,7 @@ export async function compileWorkerBuild(request: WorkerBuildRequest,
   }
   const team: ActorBuild[] = [];
   const notices: string[] = [];
+  if (request.enemyAbility !== undefined) notices.push($t("team-engine.native.worker-build.enemy_ability_scope"));
   const panelCalibration = new Map<string, PanelCalibration>();
   for (const member of roles) {
     if (!/^[1-9][0-9]{3}$/.test(member.id)) throw new TypeError($t("team-engine.native.worker-build.text_cca8105d45"));
@@ -166,7 +168,9 @@ export async function compileWorkerBuild(request: WorkerBuildRequest,
   const stage = { id: "lotus_team_simulation", mode,
     maxActionValue: cycleRule.first_cycle_av + cycleRule.subsequent_cycle_av * (cycle - 1),
     enemies: Array.from({ length: enemies }, (_, index) => ({
-      template: "sandbag", id: "enemy_" + (index + 1), name: $t("team-engine.native.worker-build.text_a8d4a879de") + (index + 1),
+      template: "sandbag", id: "enemy_" + (index + 1),
+      ...(request.enemyAbility === undefined ? { name: $t("team-engine.native.worker-build.text_a8d4a879de") + (index + 1) }
+        : { ability: request.enemyAbility }),
     })),
   };
   return { encounter: await compileEncounter({ team, stage }, library), panelCalibration, notices };

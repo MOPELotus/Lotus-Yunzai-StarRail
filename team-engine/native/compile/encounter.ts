@@ -8,6 +8,8 @@ import { bindRuleExpression, compileTemplateExpressions, effectiveSkillLevels, E
 import { entries, map, number, numeric, string, strings, templateLibrary, type TemplateLibrary } from "./library.ts";
 import type { ActorBuild, CompiledActor, CompiledEncounter, CompiledStats, EncounterBuild,
   InitialModifier, Mechanic, Numbers } from "./types.ts";
+import { requireEnemyAbility } from "../enemy/ability.ts";
+import { compileEnemyPolicy } from "../enemy/policy.ts";
 
 const defaultStats: CompiledStats = {
   hp: 0, atk: 0, def_: 0, spd: 100, crit_rate: 0.05, crit_dmg: 0.5, break_effect: 0,
@@ -306,11 +308,11 @@ export async function compileEncounter(build: EncounterBuild, library: TemplateL
   }
   const enemies: CompiledActor[] = [];
   for (const spec of build.stage.enemies) {
-    const raw = await library.read("enemies", spec.template);
+    const raw = spec.ability === undefined ? await library.read("enemies", spec.template) : requireEnemyAbility(spec.ability);
     const enemy = actor(raw, spec.id, spec.name ?? string(raw.name, spec.id), "enemy", "monster",
       number(raw.level, 80), 0, binding);
     register(enemy);
-    if (raw.policy) enemyRules.set(enemy.id, mechanic(map(raw.policy)));
+    if (raw.policy) enemyRules.set(enemy.id, mechanic(compileEnemyPolicy(raw.policy)));
     hooks.push(...enemy.hooks);
     enemies.push(enemy);
   }

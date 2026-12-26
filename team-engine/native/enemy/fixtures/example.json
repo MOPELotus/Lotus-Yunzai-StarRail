@@ -1,0 +1,246 @@
+{
+  "enemy": {
+    "enemy_id": "training_model",
+    "name": "测试铁偶",
+    "level": 80,
+    "base_stats": {
+      "hp": 1000000,
+      "atk": 100,
+      "def": 1000,
+      "spd": 125,
+      "max_toughness": 60
+    },
+    "weakness": [
+      "physical"
+    ],
+    "resistance": {}
+  },
+  "skills": [
+    {
+      "skill_id": "training_strike",
+      "trigger_key": "Skill01",
+      "name": "裂击试射",
+      "param_list": [
+        2,
+        0.25,
+        2
+      ]
+    }
+  ],
+  "triggers": [
+    "Skill01"
+  ],
+  "policy": {
+    "sequence": [
+      "training_strike"
+    ],
+    "cooldown": {
+      "training_strike": 1
+    },
+    "initial_cooldown": {
+      "training_strike": 1
+    }
+  },
+  "sources": {
+    "character_config": {
+      "SkillList": [
+        {
+          "Name": "Skill01",
+          "SkillType": "Skill",
+          "TargetInfo": {
+            "TargetType": "EnemySelect"
+          },
+          "EntryAbility": "TrainingStrike"
+        }
+      ],
+      "DynamicValues": {
+        "Floats": {
+          "433164732": {
+            "ReadInfo": {
+              "Type": "SkillParam",
+              "TriggerKey": "Skill01",
+              "Index": 2
+            }
+          },
+          "2068291339": {
+            "ReadInfo": {
+              "Type": "SkillParam",
+              "TriggerKey": "Skill01",
+              "Index": 0
+            }
+          },
+          "-1253679547": {
+            "ReadInfo": {
+              "Type": "SkillParam",
+              "TriggerKey": "Skill01",
+              "Index": 1
+            }
+          }
+        }
+      }
+    },
+    "abilities": {
+      "TrainingStrike": {
+        "Name": "TrainingStrike",
+        "OnStart": [
+          {
+            "$type": "RPG.GameCore.SequenceConfig",
+            "TaskList": [
+              {
+                "$type": "RPG.GameCore.DefineDynamicValue",
+                "DynamicKey": {
+                  "Value": "TrainingCounter"
+                },
+                "ResetValue": {
+                  "IsDynamic": false,
+                  "FixedValue": {
+                    "Value": 1
+                  }
+                }
+              },
+              {
+                "$type": "RPG.GameCore.PredicateTaskList",
+                "Predicate": {
+                  "$type": "RPG.GameCore.ByCompareDynamicValue",
+                  "DynamicKey": {
+                    "Value": "TrainingCounter"
+                  },
+                  "CompareType": "Equal",
+                  "CompareValue": {
+                    "IsDynamic": false,
+                    "FixedValue": {
+                      "Value": 1
+                    }
+                  }
+                },
+                "SuccessTaskList": [
+                  {
+                    "$type": "RPG.GameCore.DamageByAttackProperty",
+                    "TargetType": {
+                      "$type": "RPG.GameCore.TargetAlias",
+                      "Alias": "AbilityTargetEntity"
+                    },
+                    "AttackProperty": {
+                      "DamageType": {
+                        "DamageType": "Physical"
+                      },
+                      "DamagePercentage": {
+                        "IsDynamic": true,
+                        "PostfixExpr": {
+                          "OpCodes": "AQAR",
+                          "FixedValues": [],
+                          "DynamicHashes": [
+                            2068291339
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "$type": "RPG.GameCore.AddModifier",
+                    "TargetType": {
+                      "$type": "RPG.GameCore.TargetAlias",
+                      "Alias": "AbilityTargetEntity"
+                    },
+                    "ModifierName": {
+                      "Value": "TrainingDefenceDown"
+                    },
+                    "Chance": {
+                      "IsDynamic": false,
+                      "FixedValue": {
+                        "Value": 1
+                      }
+                    },
+                    "LifeTime": {
+                      "IsDynamic": true,
+                      "PostfixExpr": {
+                        "OpCodes": "AQAR",
+                        "FixedValues": [],
+                        "DynamicHashes": [
+                          433164732
+                        ]
+                      }
+                    },
+                    "DynamicValues": {
+                      "Reduction": {
+                        "IsDynamic": true,
+                        "PostfixExpr": {
+                          "OpCodes": "AQAR",
+                          "FixedValues": [],
+                          "DynamicHashes": [
+                            -1253679547
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "$type": "RPG.GameCore.SetDynamicValue",
+                    "DynamicKey": {
+                      "Value": "TrainingCounter"
+                    },
+                    "Value": {
+                      "IsDynamic": false,
+                      "FixedValue": {
+                        "Value": 0
+                      }
+                    }
+                  }
+                ],
+                "FailedTaskList": [
+                  {
+                    "$type": "RPG.GameCore.SetDynamicValue",
+                    "DynamicKey": {
+                      "Value": "WrongBranch"
+                    },
+                    "Value": {
+                      "IsDynamic": false,
+                      "FixedValue": {
+                        "Value": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "modifiers": {
+      "TrainingDefenceDown": {
+        "LifeTime": 1,
+        "LifeStepMoment": "ModifierPhase1End",
+        "BehaviorFlagList": [
+          "STAT_DefenceDown"
+        ],
+        "Stacking": "Replace",
+        "_CallbackList": [
+          {
+            "Event": "OnStack",
+            "CallbackConfig": [
+              {
+                "$type": "RPG.GameCore.StackProperty",
+                "TargetType": {
+                  "$type": "RPG.GameCore.TargetAlias",
+                  "Alias": "ModifierOwnerEntity"
+                },
+                "Property": "DefenceAddedRatio",
+                "PropertyValue": {
+                  "IsDynamic": true,
+                  "PostfixExpr": {
+                    "OpCodes": "AQAOEQ==",
+                    "FixedValues": [],
+                    "DynamicHashes": [
+                      508751997
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

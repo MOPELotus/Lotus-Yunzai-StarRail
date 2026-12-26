@@ -6,6 +6,7 @@ import type { CompiledAction, CompiledActor, CompiledEncounter } from "../compil
 import { evaluate } from "../rules/expression.ts";
 import { actionPayload, executeAction } from "./action.ts";
 import { FormBook } from "./forms.ts";
+import { EnemyPolicyRuntime } from "../enemy/policy.ts";
 import type {
   ActionOptions, ActionResult, BattleEvent, BattleMechanics, BattleParty, EnergySource,
   MechanicFactory, ModifierWithDefinition, Payload, RunnerOptions, TerminationReason, Waterfall,
@@ -36,6 +37,7 @@ export class BattleRunner {
   readonly lastTargetByActor = new Map<string, string>();
   readonly #templates = new Map<string, CompiledActor>();
   readonly #forms = new FormBook(this);
+  readonly #enemyPolicy = new EnemyPolicyRuntime();
   #lastTarget?: ActorState;
   #poolOverride?: number;
   #turnConsumed = false;
@@ -57,6 +59,7 @@ export class BattleRunner {
     }
     this.state = new BattleState(encounter.rules, initial, encounter.stage.cycle, options.initialSkillPoints);
     this.scheduler = new ActionScheduler(initial);
+    for (const [id, policy] of encounter.policy.enemyRules) this.#enemyPolicy.initialize(id, policy);
     this.mechanics = factory?.(this) ?? {};
   }
 
@@ -87,6 +90,8 @@ export class BattleRunner {
   spawn(template: CompiledActor, options: { after?: string; before?: string; reason?: string } = {}): ActorState {
     const previous = this.state.actors.get(template.id);
     if (previous?.alive) return previous;
+    const policy = this.encounter.policy.enemyRules.get(template.id);
+    if (policy) this.#enemyPolicy.initialize(template.id, policy);
     this.#templates.set(template.id, template);
     const actor = previous ? new ActorState(template) : this.state.spawn(template);
     if (previous) {
@@ -221,12 +226,12 @@ export class BattleRunner {
     return Math.max(0, before - this.state.skillPoints);
   }
 
-  applyActionEffects(source: ActorState, action: CompiledAction): void {
+  applyActionEffects(source: ActorState, action: CompiledAction, target?: ActorState): void {
     for (const [id, amount] of Object.entries(numeric(action.raw.resource_gain))) this.gainResource(source, id, amount, source.actor.id);
     if (action.raw.act_now_targets === "all_enemies") {
       for (const target of this.actors("enemy")) this.scheduler.actNow(target.actor.id);
     }
-    this.mechanics.applyActionEffects?.(source, action);
+    this.mechanics.applyActionEffects?.(source, action, target);
   }
 
   damageEvent<T>(fn: () => T): T {
@@ -380,8 +385,8 @@ export class BattleRunner {
     }
     const actions = this.actionsOf(actor);
     const policy = this.encounter.policy.enemyRules.get(actor.actor.id);
-    if (policy) throw new Error("Unsupported native enemy policy " + actor.actor.id);
-    const action = actions[0];
+    const action = policy ? this.#enemyPolicy.select(actor.actor.id, policy, actions, action => this.actionAvailable(actor, action))
+      : actions[0];
     if (action) this.execute(actor, action);
   }
 
@@ -433,6 +438,7 @@ export class BattleRunner {
     if (!countdown) this.emit("on_turn_end", event);
     this.mechanics.tick?.(actor, "owner_turn_end");
     this.mechanics.tick?.(actor, "source_turn_end");
+    if (this.actorTemplate(actor.actor.id).party === "enemy") this.#enemyPolicy.tick(actor.actor.id);
     this.state.turnCount += 1;
   }
 

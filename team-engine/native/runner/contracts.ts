@@ -44,7 +44,7 @@ export interface BattleMechanics {
   scopedBoost?: NonNullable<DamageInput["scopedBoost"]>;
   tick?(actor: ActorState, anchor: ModifierAnchor): void;
   tickDots?(actor: ActorState): void;
-  applyActionEffects?(actor: ActorState, action: CompiledAction): void;
+  applyActionEffects?(actor: ActorState, action: CompiledAction, target?: ActorState): void;
   removeModifier?(actor: ActorState, id: string, reason: string): void;
   absorbHit?(target: ActorState, amount: number, source: ActorState): number;
   checkDeath?(target: ActorState, sourceId: string, actionId: string): void;
