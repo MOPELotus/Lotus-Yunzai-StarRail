@@ -74,6 +74,7 @@ import { starRailOriginalCommand } from "./panel-original.ts";
 import { matchStarRailShowcaseSettings, runStarRailShowcaseSettings } from "./panel-showcase-command.ts";
 import { createStarRailTeamDamageQuery } from "./team-damage-command.ts";
 import { parseStarRailTeamDamage } from "./team-damage-model.ts";
+import { createStarRailPayLogCommand, matchStarRailPayLog } from "./pay-log-command.ts";
 import { parsePanelCommand } from "./panel-model.ts";
 import { createStarRailRosterQuery } from "./personal-roster-command.ts";
 import { createStarRailPersonalRecordQuery, matchStarRailPersonalRecord } from "./personal-record.ts";
@@ -210,6 +211,8 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
   const growth = createStarRailGrowthQuery(profiles, client, signal);
   const rogue = createStarRailRogueQuery(profiles, client, signal);
   const teamDamage = createStarRailTeamDamageQuery(profiles, createStarRailPersonalPanelReader(lockFile, panelDirectory || undefined, scoped ? { traceDirectory: starRailBusinessDirectory(profiles, "traces", ""), allowLegacy: false, profileScope } : undefined), signal);
+  const payLog = createStarRailPayLogCommand(profiles, signal, { lockFile,
+    ...(scoped ? { scopedOwner: scoped } : {}), ...(hoyoTransport ? { transport: hoyoTransport } : {}) });
   const monthlyArchive = createStarRailMonthlyArchive(
     starRailBusinessDirectory(profiles, "monthly", fileURLToPath(new URL("../../data/starrail/monthly/", import.meta.url))),
     (scoped ? [] : ["../../backup/legacy-data/SR_NoteData/", "../../data/SR_NoteData/"]).map(path => fileURLToPath(new URL(path, import.meta.url))),
@@ -399,6 +402,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       const customRankCommand = matchArkRankCommand(message);
       if (customRankCommand && (!customRankCommand.game || customRankCommand.game === "sr")) return [$t("index.text_75c12439eb")];
       if (matchStarRailShowcaseSettings(message)) return [$t("index.text_75c12439eb")];
+      if (matchStarRailPayLog(message)) return [$t("index.pay-log")];
       if (starRailLinkEntry.test(message) || isStarRailGachaLinkMessage(message)) return [$t("index.text_5f636b7036")];
       if (matchesWarpCommand(message)) return [$t("index.text_7fe95f7b2a")];
       if (matchGameCharacterAliasCommand(message)?.game === "sr") return [$t("index.text_80d2e191e6")];
@@ -458,6 +462,8 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
       if (sources) return runStarRailShowcaseSettings(sources, context, signal, privateConfigRoot);
       const original = starRailOriginalCommand(context.normalizedMessage);
       if (original) return await panel.original(context) ?? (original === "explicit" ? $t("index.text_22f0fa691a") : undefined);
+      const payment = matchStarRailPayLog(context.normalizedMessage);
+      if (payment) return payLog(payment, context);
       const linked = await gachaLink(context);
       if (linked !== undefined) return linked;
       if (matchesWarpCommand(context.normalizedMessage)) return simulate(context.normalizedMessage, context);

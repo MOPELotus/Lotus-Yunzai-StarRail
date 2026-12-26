@@ -39,3 +39,5 @@
 本轮星铁改动已采用 [yoimiya-kokomi/miao-plugin `e7fa3fef6d102775e63d7824dfdaf0fef70ebe91`](https://github.com/yoimiya-kokomi/miao-plugin/tree/e7fa3fef6d102775e63d7824dfdaf0fef70ebe91) 中对应砂金•戏浪评分权重调整范围的增量，未采用全部上游改动。
 
 - **HSR_Nous (MIT)**: [HSR_Nous 固定提交](https://github.com/pzc2004/HSR_Nous/tree/cdae2b35da0b3f5f4ece3f8eedd83f247cb1247b) — 敌方主动技能解析与策略机制适配参考（`src/hsr_nous/adapters/enemy_ability.py`、`sim/engine.py`、`tests/test_enemy_ability.py`、`tests/test_enemy_policy.py`），现有 `vendor/LICENSE.HSR_Nous` 保留；上游 TBGD 真实素材再分发许可未确认，本仓未捆绑真实敌库。
+
+本功能仅参考[固定提交](https://github.com/kissnavel/genshin/tree/1a9d02a188c51fa9f1a5d29c6d2da32c78894c3f) 中 model/payLogData.js、model/payLogPrices.js、model/payLogCurrency.js 的商品名称与数值事实，未复制其代码；该上游仓库无 LICENSE，不宣称 GPL 或 MIT 等开源许可。业务消费者、数据模型与文字分页均由星铁模块自写，公共包仅负责协议；JPY 高级战令 2480 另于 [日本区 App Store 商品页](https://apps.apple.com/jp/app/id1599719154) 核对。所有价格均为非实时官方参考价，未新增图像素材，且未经真人接口验证。
