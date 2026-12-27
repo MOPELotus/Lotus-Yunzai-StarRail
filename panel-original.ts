@@ -1,3 +1,4 @@
+import { getQqBotDelegatedOriginal, registerQqBotDelegatedOriginal, type QqBotOriginalContext } from "../../lib/adapters/qqbot-delegated-original.ts";
 import { matchesScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts";
 import { protocolConversationKey } from "../../lib/adapters/optional-protocol.ts";
 import type { ProtocolDeliveredReceipt, MessageEvent } from "../../lib/messages.ts";
@@ -14,7 +15,7 @@ import { matchesStarRailTraceOwner, starRailTraceOwner, type StarRailTraceOwner 
 const lifetime = 3600;
 const capacity = 1024;
 const configRoot = new URL("../../", import.meta.url);
-type Context = DelegatedPanelOriginalContext & Partial<Pick<MessageFallbackContext, "self_id" | "user_id" | "group_id" | "isDelegated" |
+type Context = QqBotOriginalContext & DelegatedPanelOriginalContext & Partial<Pick<MessageFallbackContext, "self_id" | "user_id" | "group_id" | "isDelegated" |
   "reply_id" | "message" | "lookupReply" | "privateCredentialSignal" | "groupOriginalSignal" | "inlineImageByteLimit" | "isBotMaster">> & {
     readonly profileOwner?: ScopedBusinessIdentity;
     readonly protocolMessage?: MessageEvent["protocolMessage"];
@@ -95,6 +96,29 @@ export function createStarRailPanelOriginals(profiles: Pick<ReturnType<typeof cr
 
   return {
     async delivered(context: Context, confirmed: number | ProtocolDeliveredReceipt, binding: Binding, photo: StarRailPanelPhoto) {
+      if(context.profileOwner && context.isDelegated && typeof confirmed === "object" && context.profileOwner.store === profiles && isStarRailPanelPhoto(photo)) {
+        await registerQqBotDelegatedOriginal(context, confirmed, {game:"sr",owner:binding.qq,profileId:binding.profileId,uid:binding.uid,region:binding.region,gameBiz:binding.gameBiz},async purposeContext=>{
+          const purpose=getQqBotDelegatedOriginal(purposeContext,profiles);
+          if(!purpose || purpose.game!=="sr" || purpose.owner!==binding.qq || purpose.profileId!==binding.profileId || purpose.uid!==binding.uid || purpose.region!==binding.region || purpose.gameBiz!==binding.gameBiz)return;
+          const active=AbortSignal.any([lifecycle,purpose.signal]);
+          const verify=async()=>{
+            active.throwIfAborted();await purpose.verify();
+            const role=await profiles.savedRole(binding.qq,binding.profileId,"sr");
+            const account=await profiles.requestContext(binding.qq,binding.profileId,"sr");
+            if(!matchesStarRailTraceOwner(binding,starRailTraceOwner(account,role)))throw new DOMException("original-owner-changed","AbortError");
+            await purpose.verify();active.throwIfAborted();
+          };
+          try{
+            await verify();const config=await readStarRailOriginalSettings(root);
+            if(!config.starrailOriginalEnabled)return $t("panel-original.text_b4da83e66b");
+            const file=await readPicture(photo,active);await verify();if(!file)return;
+            if(purposeContext.inlineImageByteLimit!==undefined && file.byteLength>purposeContext.inlineImageByteLimit)return $t("panel-original.text_3ee1886cbe");
+            const message={type:"image",file} as const;
+            return config.starrailOriginalRecall ? {type:"recallable",message,seconds:config.starrailOriginalRecallSeconds} : message;
+          }catch{return;}
+        },{lifetimeMs:lifetime*1000});
+        return;
+      }
       const session = context.profileOwner !== undefined ? opaqueSession(context) : undefined;
       if (context.profileOwner !== undefined && (!session || typeof confirmed !== "object" ||
           confirmed.conversationKey !== session.scope.conversationKey || protocolConversationKey(confirmed) !== session.scope.conversationKey ||

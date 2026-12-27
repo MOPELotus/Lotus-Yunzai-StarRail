@@ -1,3 +1,4 @@
+import { matchesQqBotDelegatedOriginalBinding } from "../../lib/adapters/qqbot-execute.ts";
 import { pathToFileURL } from "node:url";
 import { replyConfirmationOptions } from "../../lib/reply-confirmation.ts";
 import { starRailBusinessScope, starRailBusinessDirectory, starRailScopedArchiveOptions, starRailBusinessOwnContext } from "./business-identity.ts";
@@ -214,7 +215,7 @@ export function createStarRailPanel(
   };
 
   async function query(qq: string, command: PanelCommand,
-    context?: StarRailGroupRankContext & Pick<MessageEvent, "profileOwner" | "protocolMessage" | "uploadFile" | "privateCredentialSignal"> & {
+    context?: StarRailGroupRankContext & Pick<MessageEvent, "profileOwner" | "protocolMessage" | "protocolDelegation" | "protocolOriginals" | "uploadFile" | "privateCredentialSignal"> & {
       readonly offerLegacyPanelRecovery?: LegacyPanelRecoveryOffer;
       readonly reply?: (message: string, quote?: boolean, options?: ReplyOptions) => unknown;
     }) {
@@ -774,7 +775,7 @@ export function createStarRailPanel(
         const model = models[0];
         const photo = model && "original" in model ? model.original : undefined;
         const owner = type === "detail" && account ? starRailTraceOwner(account, role) : undefined;
-        if (scope && context && starRailBusinessOwnContext(context, qq) && photo && owner) {
+        if (scope && context && photo && owner && (starRailBusinessOwnContext(context, qq) || matchesQqBotDelegatedOriginalBinding(context,{game:"sr",owner:qq,profileId,uid:owner.uid,region:owner.region,gameBiz:owner.gameBiz}))) {
           return { type: "protocol-delivery" as const, message: images[0]!, async onDelivered(confirmed: import("../../lib/messages.ts").ProtocolDeliveredReceipt) {
             await verify();
             await originals.delivered(context, confirmed, { ...owner, profileId }, photo);
