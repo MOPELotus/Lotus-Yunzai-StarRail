@@ -21,7 +21,7 @@ import { makePanelDetailCard, readPanelDamageMetadata, readPanelRankAvatar, read
 import { hasPersonalDamage, readStarRailPersonalDamage } from "./panel-damage.ts";
 import { renderStarRailPanelDetail } from "./panel-detail-skia.ts";
 import { fetchStarRailShowcase, ShowcaseError, showcaseTarget } from "./panel-showcase.ts";
-import { readShowcaseServer } from "./panel-showcase-config.ts";
+import { readShowcaseSettings } from "./panel-showcase-config.ts";
 import { object, type PanelAvatar, type PanelSnapshot } from "./panel-model.ts";
 import { createStarRailPanelArchive, panelDiscardedAt } from "./panel-discard.ts";
 import { findStarRailRankCharacter } from "./rank-statistics.ts";
@@ -234,7 +234,7 @@ async function rankDamage(avatar: PanelAvatar, theme: RankTheme) {
 
 export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: AcquireRoleArchiveLock, signal: AbortSignal, {
   profileScope, groupProfiles, readOfficial, readScopedEnabled, directory = defaultDirectory, groups = Bun.env.LOTUS_STAR_RAIL_PANEL_RANK_GROUPS ?? "", render = renderStarRailRelicRank,
-  fetchShowcase = fetchStarRailShowcase, readServer = readShowcaseServer, readRankTheme = readTheme, panelDirectory,
+  fetchShowcase = fetchStarRailShowcase, readServer = readShowcaseSettings, readRankTheme = readTheme, panelDirectory,
   official, renderStrongest = bestPanel, scoreDamage = rankDamage, readEnabled = readGroupPanelRankEnabled, readLimit = readGroupPanelRankLimit,
 }: {
   readonly readOfficial?: (entry:QqBotGroupProfile,signal:AbortSignal)=>Promise<ScopedStarRailOfficialResult>;
@@ -246,7 +246,7 @@ export function createStarRailGroupRelicRank(profiles: RankProfiles, lockFile: A
   readonly groups?: string;
   readonly render?: RenderRank;
   readonly fetchShowcase?: typeof fetchStarRailShowcase;
-  readonly readServer?: typeof readShowcaseServer;
+  readonly readServer?: () => Promise<string | import("./panel-showcase.ts").ShowcaseSettings>;
   readonly readRankTheme?: typeof readTheme;
   readonly panelDirectory?: string;
   readonly renderStrongest?: RenderStrongest;

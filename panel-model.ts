@@ -154,13 +154,15 @@ export interface PanelAvatar {
   relics: Relic[];
   legacy?: { source: string; promote?: number; dataComplete: boolean; updatedAt?: string };
 }
-export type ShowcaseProvider = "mihomo" | "avocado" | "enka";
+export type ShowcaseProvider = "mihomo" | "avocado" | "enka" | "custom";
 
 export interface PanelSnapshot {
   version: 1;
   uid: string;
   source: "miyoushe" | "hoyolab" | "legacy" | ShowcaseProvider;
   showcaseTtl?: number;
+  showcaseName?: string;
+  showcaseKey?: string;
   updatedAt?: string;
   avatars: PanelAvatar[];
 }

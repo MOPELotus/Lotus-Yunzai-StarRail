@@ -4,12 +4,12 @@ import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { saveStarRailShowcaseServer } from "../../lib/panel-game-settings.ts";
 import type { MessageFallbackContext } from "../../lib/commands.ts";
-import { readShowcaseServer } from "./panel-showcase-config.ts";
-import { showcaseProviderNames, showcaseServerCode } from "./panel-showcase.ts";
+import { readShowcaseSettings } from "./panel-showcase-config.ts";
+import { showcaseProviderNames, showcaseServerCode, type ShowcaseSettings } from "./panel-showcase.ts";
 
 const apiListCommand = /^(?:\*|#星铁)\s*API列表$/iu;
 const apiChangeCommand = /^(?:\*|#星铁)\s*(?:设置|切换)面板\s*(?:(API|来源)\s*(.*)|([0-9]+))?$/iu;
-const providers = new Map([["mihomo", "0"], ["avocado", "3"], ["enka", "4"], ["enkahsr", "4"]]);
+const providers = new Map([["mihomo", "0"], ["avocado", "3"], ["enka", "4"], ["enkahsr", "4"], ["custom", "5"], ["自定义", "5"]]);
 const usage = $t("panel-showcase-command.text_c9cad52751");
 
 export function matchStarRailShowcaseSettings(message: string) {
@@ -22,11 +22,11 @@ type SettingsCommand = NonNullable<ReturnType<typeof matchStarRailShowcaseSettin
 type Context = Partial<Pick<MessageFallbackContext, "profileOwner" | "canManagePackages" | "group_id" | "groupActivitySignal" | "isDelegated" |
   "privateCredentialSignal" | "self_id" | "user_id">> & { readonly message_type?: string };
 
-function sourceSummary(selection: string) {
+function sourceSummary({ selector: selection, name }: ShowcaseSettings) {
   return [$t("panel-showcase-command.text_f021b69823"), $t("panel-showcase-command.text_d526ff7388"), $t("panel-showcase-command.text_970d688dd6")].map((label, index) => {
     const code = selection[index] ?? selection[0]!;
     const provider = showcaseServerCode(code);
-    return `${label}：${provider ? showcaseProviderNames[provider] : $t("panel-showcase-command.text_d41d334973")}`;
+    return `${label}：${provider === "custom" ? name || showcaseProviderNames.custom : provider ? showcaseProviderNames[provider] : $t("panel-showcase-command.text_d41d334973")}`;
   }).join("\n");
 }
 
@@ -46,12 +46,12 @@ export async function runStarRailShowcaseSettings(command: SettingsCommand, cont
   const overridden = () => !!Bun.env.LOTUS_STAR_RAIL_SHOWCASE_SERVER?.trim();
   try {
     if (command.action === "list") {
-      const selected = await readShowcaseServer(root);
+      const selected = await readShowcaseSettings(root);
       if (!authorized()) return [];
       return $t("panel-showcase-command.text_924712b1f1", { "value1": sourceSummary(selected), "value2": overridden() ? $t("panel-showcase-command.text_2c773bbe27") : usage });
     }
     if (overridden()) return $t("panel-showcase-command.text_ac26d95ecd");
-    const value = command.selector && /^[0234]{1,3}$/u.test(command.argument) ? command.argument :
+    const value = command.selector && /^[02345]{1,3}$/u.test(command.argument) ? command.argument :
       providers.get(command.argument.toLowerCase());
     if (!value) {
       if (!command.selector && /^[1-9]\d*$/u.test(command.argument)) {
@@ -60,7 +60,8 @@ export async function runStarRailShowcaseSettings(command: SettingsCommand, cont
       return usage;
     }
     await saveStarRailShowcaseServer(root, value, signal, authorized);
-    return authorized() ? $t("panel-showcase-command.text_0899ad51c1", { "value1": sourceSummary(value) }) : [];
+    const selected = await readShowcaseSettings(root);
+    return authorized() ? $t("panel-showcase-command.text_0899ad51c1", { "value1": sourceSummary(selected) }) : [];
   } catch {
     return authorized() ? $t("panel-showcase-command.text_e33963106f") : [];
   }

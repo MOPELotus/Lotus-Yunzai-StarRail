@@ -44,3 +44,6 @@
 
 
 敌人技能适配基于 HSR_Nous（MIT 协议，固定提交 `cdae2b35da0b3f5f4ece3f8eedd83f247cb1247b`，许可保留于 `vendor/LICENSE.HSR_Nous`）的有界主动技能子集，本轮补齐了部署者预置模型选择经由原生命令、worker 到 `compileEncounter` 的消费链路。真实 TBGD 敌库因再分发许可尚未确认而不予捆绑，本轮亦未新增真实敌库来源 SHA；engine API 的合成测试仅用于逻辑校验，不代表真实战斗验收。
+
+
+基于 [yoimiya-kokomi/miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin/commit/8ba68eb2623e24d6fd782611be32211ecc6ce623)（SHA `8ba68eb2623e24d6fd782611be32211ecc6ce623`，MIT 许可，已由 GitHub license API 及本地 `plugins/genshin/panel/miao/LICENSE` 核实）的公开展柜机制，扩展原神与星铁自定义展柜 URL、显示名称及多格式兼容；既有数据源保持不变，配置由主人鉴权保存，请求仅发送公开 UID 且不附带账号凭据；仅限当前适用范围，未全量移植旧插件。

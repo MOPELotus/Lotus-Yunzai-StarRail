@@ -2,6 +2,7 @@ import { createTranslator as createTextTranslator } from "../../packages/i18n/in
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { id, isStarRailTalentUnlocks, object, recoverStarRailSkillLevel, safeArt, type PanelSnapshot } from "./panel-model.ts";
+import { showcaseSourceName } from "./panel-showcase.ts";
 
 function scalarFields(value: unknown, names: readonly string[]) {
   const row = object(value);
@@ -62,6 +63,7 @@ const publicArt = (value: unknown) => safeArt(value, false);
 function managedDocument(snapshot: PanelSnapshot) {
   return {
     version: snapshot.version, uid: snapshot.uid, source: snapshot.source, updatedAt: snapshot.updatedAt,
+    ...(snapshot.source === "custom" ? { showcaseName: showcaseSourceName(snapshot) } : {}),
     avatars: snapshot.avatars.map(avatar => ({
       ...scalarFields(avatar, avatarKeys), face: publicArt(avatar.face), splash: publicArt(avatar.splash),
       skills: avatar.skills.map(skill => ({ ...scalarFields(skill, ["key", "level", "original"]), icon: publicArt(skill?.icon) })),

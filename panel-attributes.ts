@@ -191,7 +191,7 @@ export function calculateLegacyPanelAttributeRows(avatar: PanelAvatar, metadata:
   allowCustomizedSample = false) {
   const legacy = avatar.legacy;
   if (!legacy?.dataComplete) return;
-  const isKnownSource = ["mysPanelHSR", "homo", "EnkaHSR", "avocado.wiki"].includes(legacy.source);
+  const isKnownSource = ["mysPanelHSR", "homo", "EnkaHSR", "avocado.wiki", "customSr"].includes(legacy.source);
   if (!isKnownSource && !(allowCustomizedSample && legacy.source === "customize")) return;
   return calculatePanelAttributeRows(avatar, metadata, readLegacyRelicAttributes, promotion);
 }

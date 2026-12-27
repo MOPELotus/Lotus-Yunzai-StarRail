@@ -3,7 +3,7 @@ import { createTranslator as createTextTranslator } from "../../packages/i18n/in
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("starrail", messageCatalog.messages);
 import { withReadRetries } from "@lotus-yunzai/http";
-import { showcaseProviderNames } from "./panel-showcase.ts";
+import { showcaseSourceName } from "./panel-showcase.ts";
 import { readFile, stat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { groupPanelNumber, readArtifactListLimit, readPanelCommaGroup } from "../../lib/group-panel-rank-settings.ts";
@@ -359,7 +359,7 @@ function fieldsSource(snapshot: PanelSnapshot) {
   if (snapshot.source === "hoyolab") return "HoYoLAB";
   if (snapshot.source === "miyoushe") return $t("panel-card.text_6ca05b2485");
   if (snapshot.source === "legacy") return $t("panel-card.text_2115cf9237");
-  return $t("panel-card.text_b810a62afc", { "value1": showcaseProviderNames[snapshot.source] });
+  return $t("panel-card.text_b810a62afc", { "value1": showcaseSourceName(snapshot) });
 }
 
 function coneDetails(cone: PanelAvatar["cone"], metadata: Json, commaGroup?: number) {

@@ -7,7 +7,7 @@ import { createGameProfileDefaults } from "../../lib/game-profile-defaults.ts";
 import { createScopedStarRailOfficialReader } from "./scoped-group-official.ts";
 import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
 import { readTheme } from "./panel-card.ts";
-import { readShowcaseServer } from "./panel-showcase-config.ts";
+import { readShowcaseSettings } from "./panel-showcase-config.ts";
 import { readGameCharacterAliases } from "../../lib/game-character-aliases.ts";
 import { pathToFileURL } from "node:url";
 import { bindStarRailBusinessScope, starRailBusinessScope, starRailBusinessOwner, starRailBusinessDirectory } from "./business-identity.ts";
@@ -201,7 +201,7 @@ export function createModule({ signal, lockFile, runtimeVersion, roleQFace = tru
   const scopedDefaults = scoped && createGameProfileDefaults(join(scoped.dataRoot, "game-profile-defaults"), profiles, lockFile, { profileScope: scoped });
   const signedLegacyExport = scoped ? createStarRailSignedPanelExport(lockFile, signal, { profileScope: scoped }) : undefined;
   const readOfficial = scoped ? createScopedStarRailOfficialReader(scoped, client, { resolveCallerProfile: async () => (await scopedDefaults!.read(scoped.owner)).sr ?? 1 }) : undefined;
-  const groupRank = createStarRailGroupRelicRank(profiles, lockFile, signal, { profileScope: scoped, groupProfiles, readOfficial, readScopedEnabled: groupProfiles ? () => groupProfiles.groupEnabled("sr", "panel-rank") : undefined, readRankTheme: () => readTheme(undefined, { aliasRoot }), readServer: () => readShowcaseServer(privateConfigRoot), official: createStarRailCachedGroupPanels(profiles, client, lockFile) });
+  const groupRank = createStarRailGroupRelicRank(profiles, lockFile, signal, { profileScope: scoped, groupProfiles, readOfficial, readScopedEnabled: groupProfiles ? () => groupProfiles.groupEnabled("sr", "panel-rank") : undefined, readRankTheme: () => readTheme(undefined, { aliasRoot }), readServer: () => readShowcaseSettings(privateConfigRoot), official: createStarRailCachedGroupPanels(profiles, client, lockFile) });
   const groupRankMatches = new WeakMap<StarRailGachaFileContext, Awaited<ReturnType<typeof resolveStarRailRelicRank>>>();
   const panel = createStarRailPanel(profiles, client, lockFile, signal, groupRank, panelDirectory || undefined, undefined, scoped ? starRailBusinessDirectory(profiles, "showcase-panels", "") : undefined, { qFace: roleQFace });
   const panelArchive = createStarRailPanelArchive(lockFile, panelDirectory || undefined, profileScope);

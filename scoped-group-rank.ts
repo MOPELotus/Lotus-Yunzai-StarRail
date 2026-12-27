@@ -5,7 +5,7 @@ import { isScopedBusinessIdentity } from "../../lib/scoped-business-identity.ts"
 import type { QqBotGroupProfileProvider } from "../../lib/adapters/qqbot-group-profiles.ts";
 import { renderRankPages } from "../../lib/rank-pages.ts";
 import { fetchStarRailShowcase, showcaseTarget } from "./panel-showcase.ts";
-import { readShowcaseServer } from "./panel-showcase-config.ts";
+import { readShowcaseSettings } from "./panel-showcase-config.ts";
 import { readTheme, readPanelDamageMetadata, scorePanelAvatarRelics, readPanelRankAvatar } from "./panel-card.ts";
 import { hasPersonalDamage, readStarRailPersonalDamage } from "./panel-damage.ts";
 import { starRailRelicAffixScores } from "./relic-score.ts";
@@ -19,7 +19,7 @@ type Command = NonNullable<Awaited<ReturnType<typeof resolveStarRailRelicRank>>>
 export function createScopedStarRailGroupRank(scope: ScopedBusinessIdentity, provider: QqBotGroupProfileProvider, signal: AbortSignal, options: {
   readOfficial?: (entry: QqBotGroupProfile, signal: AbortSignal) => Promise<ScopedStarRailOfficialResult>;
   readEnabled?: () => Promise<boolean>;
-  fetchShowcase?: typeof fetchStarRailShowcase; readServer?: typeof readShowcaseServer;
+  fetchShowcase?: typeof fetchStarRailShowcase; readServer?: () => Promise<string | import("./panel-showcase.ts").ShowcaseSettings>;
   readRankTheme?: typeof readTheme; render?: (...args: Parameters<typeof renderStarRailRelicRank>) => Promise<{readonly png:Uint8Array}|undefined>;
   scoreDamage?: (avatar: PanelAvatar, theme: Awaited<ReturnType<typeof readTheme>>) => Promise<number | undefined>;
   renderStrongest?: (snapshot: PanelSnapshot, avatar: PanelAvatar, theme: Awaited<ReturnType<typeof readTheme>>, signal: AbortSignal, limit?: number, builtIn?: boolean) => Promise<{png:Uint8Array}|undefined>;
@@ -49,7 +49,7 @@ export function createScopedStarRailGroupRank(scope: ScopedBusinessIdentity, pro
     }
     if (!unique.size) return "本群暂无已绑定的星铁角色。";
     if (unique.size > 10000) throw new RangeError("scoped-group-rank-limit");
-    const [theme, server] = await Promise.all([(options.readRankTheme ?? readTheme)(), (options.readServer ?? readShowcaseServer)()]);
+    const [theme, server] = await Promise.all([(options.readRankTheme ?? readTheme)(), (options.readServer ?? readShowcaseSettings)()]);
     const coverage: {source:"public-showcase"|"official-public"|"mixed";officialRead?:number;showcaseRead?:number;registered:number;scored:number;notListed:number;failed:number} = {source: "public-showcase", registered: unique.size, scored: 0, notListed: 0, failed: 0};
     type Scored = { row: RelicRankRow; snapshot: PanelSnapshot; avatar: PanelAvatar; entry: typeof profiles[number] };
     const values: Scored[] = [];

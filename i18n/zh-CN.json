@@ -3048,7 +3048,7 @@
     "panel-showcase-command.text_924712b1f1": "星铁公开面板 API\n0 或 2：Mihomo\n3：Avocado\n4：EnkaHSR\n\n当前来源\n{value1}\n\n{value2}",
     "panel-showcase-command.text_970d688dd6": "国际服",
     "panel-showcase-command.text_ac26d95ecd": "星铁公开面板来源由部署环境变量指定，请在部署配置中修改。",
-    "panel-showcase-command.text_c9cad52751": "可发送 *切换面板API Mihomo、Avocado 或 EnkaHSR，或发送 *切换面板来源 034 按官服、渠道服、国际服分别设置。",
+    "panel-showcase-command.text_c9cad52751": "可发送 *切换面板API Mihomo、Avocado、EnkaHSR、Custom 或 自定义；也可以发送 *切换面板来源 035，三位数字依次对应官服、渠道服、国际服（其中 5 表示自定义来源，而非第四地区）。使用 Custom/自定义 或 5 前，请先由主人在管理面板配置 URL。",
     "panel-showcase-command.text_cd9ab40147": "旧 API 编号对应旧插件各自配置的地址，已停用。{usage}",
     "panel-showcase-command.text_d41d334973": "旧私有 Token 服务（请重新设置）",
     "panel-showcase-command.text_d526ff7388": "渠道服",
@@ -3814,7 +3814,12 @@
     "team-damage-command.enemy-ability.unreadable": "敌人模型“{id}”文件不安全、已损坏或超出大小限制，无法读取。",
     "team-damage-command.enemy-ability.unsupported": "敌人模型“{id}”包含当前引擎不支持的任务，已拒绝计算，不会自动回退为默认沙包。",
     "team-damage-command.enemy-ability.selected": "当前使用部署者预置的自定义敌人模型“{id}”（非内置真实敌人库，亦不代表真实 Boss 实测结果）",
-    "team-damage-card.custom-enemy-note": "自定义敌人模型与自动行动策略，数值仅供参考"
+    "team-damage-card.custom-enemy-note": "自定义敌人模型与自动行动策略，数值仅供参考",
+    "panel-showcase.custom-service": "自定义展柜",
+    "panel-showcase-config.customNameLabel": "星铁自定义服务名称",
+    "panel-showcase-config.customUrlLabel": "星铁自定义面板地址",
+    "panel-showcase-config.customNameHint": "面板卡片显示名称，留空则使用默认名称；卡片仅展示名称，不展示 URL",
+    "panel-showcase-config.customUrlHint": "公开展柜 HTTP(S) 地址，支持 {uid} 占位符、路径前缀或末尾 = 参数；禁止包含用户名、密码或 # 片段，仅发送公开 UID，不附带账号凭据"
   },
   "parameters": {
     "account-report-renderer.text_47c5c11c00": {

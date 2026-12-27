@@ -29,8 +29,8 @@ import { legacySnapshot as loadLegacySnapshot } from "./panel-legacy.ts";
 import { createStarRailPanelArchive, discardedStarRailPanel, panelDiscardedAt, retainPanelDiscardBoundary } from "./panel-discard.ts";
 import { applyStarRailTraces, confirmedStarRailTraces, matchesStarRailTraceOwner, readStarRailTraceArchive,
   starRailTraceOwner, type StarRailTraceOwner } from "./panel-trace-refresh.ts";
-import { fetchStarRailShowcase, ShowcaseError, showcaseProviderNames, showcaseTarget } from "./panel-showcase.ts";
-import { readShowcaseServer } from "./panel-showcase-config.ts";
+import { fetchStarRailShowcase, ShowcaseError, showcaseProviderNames, showcaseSourceName, showcaseTarget } from "./panel-showcase.ts";
+import { readShowcaseSettings } from "./panel-showcase-config.ts";
 import { resolveStarRailCharacter as resolveDefaultStarRailCharacter } from "./rank-statistics.ts";
 import { formatStarRailDamageChange, hasPersonalDamage, personalDamageMetricLabel, personalDamageNames,
   readStarRailPersonalDamage, type StarRailPersonalDamage } from "./panel-damage.ts";
@@ -282,7 +282,7 @@ export function createStarRailPanel(
           if (!await isEmpty()) return;
           const legacy = readLegacyPanel(uid, data);
           const avatars = legacy.avatars.filter(avatar => avatar.legacy &&
-            ["mysPanelHSR", "homo", "EnkaHSR", "avocado.wiki"].includes(avatar.legacy.source));
+            ["mysPanelHSR", "homo", "EnkaHSR", "avocado.wiki", "customSr"].includes(avatar.legacy.source));
           if (!avatars.length) return 0;
           const updatedAt = legacy.updatedAt && Date.parse(legacy.updatedAt) <= Date.now()
             ? legacy.updatedAt : new Date(0).toISOString();
@@ -374,7 +374,9 @@ export function createStarRailPanel(
         }
         if (type !== "refresh-traces" && !snapshot?.avatars.length) {
           const saved = managedSnapshot(uid, await showcases.read(qq, uid), true, allowEmptyPanel);
-          if (saved?.updatedAt && Date.parse(saved.updatedAt) > discardedAt) snapshot = saved;
+          const configured = saved?.source === "custom" ? showcaseTarget(role, await readShowcaseSettings(settingsRoot)) : undefined;
+          if (saved?.updatedAt && Date.parse(saved.updatedAt) > discardedAt &&
+              (!configured || configured.provider === "custom" && saved.showcaseKey === configured.key)) snapshot = saved;
         }
       }
 
@@ -436,7 +438,7 @@ export function createStarRailPanel(
         if (bound.uid !== uid || bound.region !== role.region || bound.gameBiz !== role.gameBiz) {
           return $t("panel.text_3580284441");
         }
-        const target = showcaseTarget(bound, await readShowcaseServer(settingsRoot));
+        const target = showcaseTarget(bound, await readShowcaseSettings(settingsRoot));
         const refreshKey = `showcase:${key}`;
         if (refreshing.has(refreshKey)) return $t("panel.text_8ec0abf712");
         refreshing.add(refreshKey);
@@ -444,14 +446,14 @@ export function createStarRailPanel(
           const cached = publicFallback ? managedSnapshot(uid, await showcases.read(qq, uid), true) : undefined;
           const started = new Date(Math.max(Date.now(), discardedAt + 1));
           let publicSnapshot;
-          if (cached?.source === target.provider && cached.updatedAt && Date.parse(cached.updatedAt) > discardedAt &&
+          if (cached?.source === target.provider && (target.provider !== "custom" || cached.showcaseKey === target.key) && cached.updatedAt && Date.parse(cached.updatedAt) > discardedAt &&
               Date.parse(cached.updatedAt) + (whole(cached.showcaseTtl, 86_400) ?? 60) * 1000 > started.getTime()) {
             publicSnapshot = cached;
           } else {
             await verify();
             if (publicFallback) {
               const absent = namedPanel ? $t("panel.text_0254a3b80e", { "name": name }) : $t("panel.text_f50d1fce13");
-              const notice = $t("panel.text_c42026396b", { "absent": absent, "value2": showcaseProviderNames[target.provider] });
+              const notice = $t("panel.text_c42026396b", { "absent": absent, "value2": showcaseSourceName(target) });
               let confirmed = false;
               const accepted = await Promise.resolve().then(() =>
                 context?.reply?.(notice, false, replyConfirmationOptions(context, () => { confirmed = true; }))).catch(() => false);
@@ -461,7 +463,7 @@ export function createStarRailPanel(
             const next = await fetchStarRailShowcase(target, showcaseSignal, undefined, started);
             publicSnapshot = await showcases.update({ qq, uid }, verify, current => {
               const previous = managedSnapshot(uid, current, true);
-              if (previous?.source === target.provider && previous.updatedAt && Date.parse(previous.updatedAt) > started.getTime()) {
+              if (previous?.source === target.provider && (target.provider !== "custom" || previous.showcaseKey === target.key) && previous.updatedAt && Date.parse(previous.updatedAt) > started.getTime()) {
                 return { result: previous };
               }
               return { document: next, result: next };
@@ -758,7 +760,7 @@ export function createStarRailPanel(
             return [`UID ${uid}`, equipmentLabel, visible, ...(damage ? panelDamageText(damage, theme.commaGroup) : [])].filter(Boolean).join("\n");
           }
           const label = snapshot.source === "hoyolab" ? "HoYoLAB" : snapshot.source === "miyoushe" || snapshot.source === "legacy"
-            ? $t("panel.text_6ce5363a7d") : $t("panel.text_3b2f86a1cd", { "value1": showcaseProviderNames[snapshot.source] });
+            ? $t("panel.text_6ce5363a7d") : $t("panel.text_3b2f86a1cd", { "value1": showcaseSourceName(snapshot) });
           return $t("panel.text_2dcd381edd", { "uid": uid, "label": label, "length": snapshot.avatars.length, "value4": snapshot.avatars.map(avatar => avatar.name).join("、") });
         }
         images.push(...result.map(file => ({ type: "image" as const, file })));

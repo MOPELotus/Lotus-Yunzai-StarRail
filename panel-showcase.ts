@@ -5,14 +5,18 @@ import { readStarRailExtraEidolon } from "./panel-model.ts";
 import type { GameRole } from "@lotus-yunzai/account";
 import { normalizeStarRailRegion } from "./region.ts";
 import { canonicalStarRailPanelCharacter, id, object, readLegacyPanel, whole, type PanelSnapshot, type ShowcaseProvider } from "./panel-model.ts";
+import { buildPublicServiceUrl, normalizePublicServiceName } from "../../packages/http/public-service-url.ts";
+import { createHash } from "node:crypto";
 
 const endpoints = {
   mihomo: "https://api.mihomo.me/sr_info/",
   avocado: "https://avocado.wiki/v1/raw/info/",
   enka: "https://enka.network/api/hsr/uid/",
 } as const;
-export const showcaseProviderNames = { mihomo: "Mihomo", avocado: "Avocado", enka: "EnkaHSR" } as const;
-const serverCodes: Readonly<Record<string, ShowcaseProvider>> = { "0": "mihomo", "2": "mihomo", "3": "avocado", "4": "enka" };
+export const showcaseProviderNames = { mihomo: "Mihomo", avocado: "Avocado", enka: "EnkaHSR", custom: $t("panel-showcase.custom-service") } as const;
+const serverCodes: Readonly<Record<string, ShowcaseProvider>> = { "0": "mihomo", "2": "mihomo", "3": "avocado", "4": "enka", "5": "custom" };
+export interface ShowcaseSettings { readonly selector: string; readonly url?: string; readonly name?: string }
+export type ReadShowcaseSettings = () => Promise<string | ShowcaseSettings>;
 const uidRegions: Readonly<Record<string, string>> = {
   "1": "prod_gf_cn", "2": "prod_gf_cn", "3": "prod_gf_cn", "4": "prod_gf_cn", "5": "prod_qd_cn",
   "6": "prod_official_usa", "7": "prod_official_eur", "8": "prod_official_asia", "18": "prod_official_asia", "9": "prod_official_cht",
@@ -32,7 +36,7 @@ export function showcaseServerCode(code: string): ShowcaseProvider | undefined {
   return Object.hasOwn(serverCodes, code) ? serverCodes[code] : undefined;
 }
 
-export function showcaseTarget(role: Role, config = "0") {
+export function showcaseTarget(role: Role, config: string | ShowcaseSettings = "0") {
   const uid = role.uid;
   const prefix = /^(?:18|[1-9])\d{8}$/u.test(uid) ? uid.slice(0, -8) : "";
   const region = uidRegions[prefix];
@@ -41,11 +45,25 @@ export function showcaseTarget(role: Role, config = "0") {
   if (!region || (role.region && normalizeStarRailRegion(role.region) !== region) || (role.gameBiz && role.gameBiz !== biz)) {
     throw new ShowcaseError($t("panel-showcase.text_3b527fc569"));
   }
-  const choice = /^[0-4]{1,3}$/u.test(config) ? config[regionIndex] ?? config[0]! : "";
+  const selector = typeof config === "string" ? config : config.selector;
+  const choice = /^[0-5]{1,3}$/u.test(selector) ? selector[regionIndex] ?? selector[0]! : "";
   const provider = showcaseServerCode(choice);
   if (choice === "1") throw new ShowcaseError($t("panel-showcase.text_d1c8eb0a33"));
   if (!provider) throw new ShowcaseError($t("panel-showcase.text_ba5795a8d5"));
-  return { uid, region, provider };
+  const endpoint = provider === "custom" ? buildPublicServiceUrl(typeof config === "string" ? "" : config.url, uid) : undefined;
+  if (provider === "custom" && !endpoint) throw new ShowcaseError($t("panel-showcase.text_ba5795a8d5"));
+  const name = provider === "custom" ? normalizePublicServiceName(typeof config === "string" ? "" : config.name,
+    showcaseProviderNames.custom) : undefined;
+  const key = endpoint && createHash("sha256").update(endpoint.href).update("\0").update(name!).digest("hex");
+  return { uid, region, provider, endpoint: endpoint?.href, name, key };
+}
+
+export function showcaseSourceName(source: { readonly provider: ShowcaseProvider; readonly name?: string } |
+  Pick<PanelSnapshot, "source" | "showcaseName">) {
+  const provider = "provider" in source ? source.provider : source.source;
+  return provider === "custom" ? normalizePublicServiceName("name" in source ? source.name :
+    "showcaseName" in source ? source.showcaseName : undefined, showcaseProviderNames.custom) :
+    Object.hasOwn(showcaseProviderNames, provider) ? showcaseProviderNames[provider as ShowcaseProvider] : provider;
 }
 
 async function responseJson(response: Response) {
@@ -95,7 +113,7 @@ function normalizeRelics(value: unknown, avocado: boolean) {
   return relics;
 }
 
-function normalizeAvatar(input: unknown, provider: ShowcaseProvider) {
+function normalizeAvatar(input: unknown, provider: Exclude<ShowcaseProvider, "custom">) {
   const row = object(input);
   const original = id(row?.avatarId ?? row?.AvatarID), level = whole(row?.level ?? row?.Level, 80);
   if (!row || !/^[1-9]\d{3}$/u.test(original) || !level) throw new ShowcaseError($t("panel-showcase.text_a44b2217ef"));
@@ -133,8 +151,12 @@ function matchesShowcaseRegion(value: unknown, expected: string) {
   return aliases[region] === expected;
 }
 
-function normalizeShowcase(input: unknown, { uid, region, provider }: ReturnType<typeof showcaseTarget>, started: Date): PanelSnapshot {
-  const root = object(input), avocado = provider === "avocado";
+function normalizeShowcase(input: unknown, target: ReturnType<typeof showcaseTarget>, started: Date): PanelSnapshot {
+  const { uid, region, provider } = target;
+  const root = object(input);
+  if (provider === "custom" && typeof root?.status === "number") return normalizeMiaoShowcase(root, target, started);
+  const format = provider === "custom" ? (object(root?.playerDetailInfo) ? "avocado" : "enka") : provider;
+  const avocado = format === "avocado";
   const profile = object(avocado ? root?.playerDetailInfo : root?.detailInfo);
   const claimed = [root?.uid, profile?.uid].filter(value => value !== undefined);
   if (!profile) throw new ShowcaseError($t("panel-showcase.text_d96b3bfb80"), true);
@@ -142,35 +164,77 @@ function normalizeShowcase(input: unknown, { uid, region, provider }: ReturnType
   if (!claimed.length || claimed.some(value => id(value) !== uid) || regions.some(value => !matchesShowcaseRegion(value, region))) {
     throw new ShowcaseError($t("panel-showcase.text_eda86548e9"));
   }
+  const assistDetail = profile.assistAvatarDetail === undefined ? [] : Array.isArray(profile.assistAvatarDetail)
+    ? listed(profile.assistAvatarDetail, 12) : [profile.assistAvatarDetail];
   const assist = avocado ? (profile.assistAvatar ? [profile.assistAvatar] : [])
-    : provider === "enka" && profile.assistAvatarDetail ? [profile.assistAvatarDetail] : listed(profile.assistAvatarList, 12);
+    : provider === "custom" ? [...listed(profile.assistAvatarList, 12), ...assistDetail]
+      : format === "enka" && assistDetail.length ? assistDetail : listed(profile.assistAvatarList, 12);
   const shown = profile.isDisplayAvatar === false ? [] : listed(avocado ? profile.displayAvatars : profile.avatarDetailList, 12);
   const display = new Map<string, ReturnType<typeof normalizeAvatar>>();
   for (const raw of [...assist, ...shown]) {
-    const row = normalizeAvatar(raw, provider);
+    const row = normalizeAvatar(raw, format);
     display.set(row.original, row);
   }
-  const avatars = Object.fromEntries([...display.values()].map(row => [row.id, row]));
+  const avatars = Object.fromEntries([...display.values()].map(row => [row.id, provider === "custom" ? { ...row, _source: "customSr" } : row]));
   const snapshot = readLegacyPanel(uid, { uid, avatars });
   if (!snapshot.avatars.length) throw new ShowcaseError($t("panel-showcase.text_fbf3ad7e7f"), true);
-  return { ...snapshot, source: provider, updatedAt: started.toISOString(), showcaseTtl: Math.max(60, whole(root?.ttl, 86_400) ?? 60) };
+  return { ...snapshot, source: provider, updatedAt: started.toISOString(), showcaseTtl: Math.max(60, whole(root?.ttl, 86_400) ?? 60),
+    ...(provider === "custom" ? { showcaseName: target.name, showcaseKey: target.key } : {}) };
+}
+
+function normalizeMiaoShowcase(root: Record<string, unknown>, target: ReturnType<typeof showcaseTarget>, started: Date): PanelSnapshot {
+  const data = object(root.data);
+  if (root.status !== 0 || !data) throw new ShowcaseError($t("panel-showcase.text_ce645452a0"));
+  const claimed = [root.uid, data.uid].filter(value => value !== undefined);
+  if (!claimed.length || claimed.some(value => id(value) !== target.uid) ||
+      [root.region, data.region, root.server, data.server].some(value => !matchesShowcaseRegion(value, target.region))) {
+    throw new ShowcaseError($t("panel-showcase.text_eda86548e9"));
+  }
+  const rows = Array.isArray(data.avatars) ? data.avatars : Object.values(object(data.avatars) ?? {});
+  if (rows.length > 16) throw new ShowcaseError($t("panel-showcase.text_4f6a42de0f"));
+  const avatars: Record<string, unknown> = {};
+  for (const raw of rows) {
+    const row = object(raw), avatar = id(row?.id);
+    if (!row || !/^[1-9]\d{3}$/u.test(avatar) || Object.hasOwn(avatars, avatar)) throw new ShowcaseError($t("panel-showcase.text_a44b2217ef"));
+    const talent: Record<string, number> = {}, trees: string[] = [];
+    const points = new RegExp(`^1?${avatar}`);
+    for (const [point, rawLevel] of Object.entries(object(row.talent) ?? {})) {
+      const level = whole(rawLevel, 25);
+      if (!level) continue;
+      const key = Object.values(skillKeys).includes(point) ? point : skillKeys[point.replace(points, "")];
+      if (key) talent[key] = level;
+      else if (/^\d{7,8}$/u.test(point) && level === 1) trees.push(point);
+    }
+    const recordedTrees = listed(row.trees, 24).map(id).filter(Boolean);
+    avatars[avatar] = { ...row, id: avatar, talent, trees: [...new Set([...trees, ...recordedTrees])], _source: "customSr" };
+  }
+  const snapshot = readLegacyPanel(target.uid, { uid: target.uid, avatars });
+  if (!snapshot.avatars.length) throw new ShowcaseError($t("panel-showcase.text_fbf3ad7e7f"), true);
+  const cacheSeconds = typeof data.cacheExpireAt === "number" && Number.isFinite(data.cacheExpireAt)
+    ? Math.round(data.cacheExpireAt - started.getTime() / 1000) : undefined;
+  return { ...snapshot, source: "custom", showcaseName: target.name, showcaseKey: target.key, updatedAt: started.toISOString(),
+    showcaseTtl: Math.min(86_400, Math.max(60, cacheSeconds ?? whole(data.ttl, 86_400) ?? whole(root.ttl, 86_400) ?? 60)) };
 }
 
 export async function fetchStarRailShowcase(target: ReturnType<typeof showcaseTarget>, signal: AbortSignal,
   transport: Transport = fetch, started = new Date()): Promise<PanelSnapshot> {
   try {
     signal.throwIfAborted();
-    const response = await transport(new URL(target.uid, endpoints[target.provider]), {
+    const endpoint = target.provider === "custom" ? new URL(target.endpoint!) : new URL(target.uid, endpoints[target.provider]);
+    const response = await transport(endpoint, {
       method: "GET", credentials: "omit", redirect: "error", headers: { Accept: "application/json", "User-Agent": "Lotus-Yunzai" },
       signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
     });
-    if (!response.ok || response.redirected) {
+    if (!response.ok || response.redirected || response.url && response.url !== endpoint.href) {
       await response.body?.cancel().catch(() => undefined);
       if (response.status === 429) throw new ShowcaseError($t("panel-showcase.text_7f4ad197e7"));
       if (response.status === 404) throw new ShowcaseError($t("panel-showcase.text_41c3a4793b"), true);
       throw new ShowcaseError($t("panel-showcase.text_ce645452a0"));
     }
-    return normalizeShowcase(await responseJson(response), target, started);
+    signal.throwIfAborted();
+    const result = normalizeShowcase(await responseJson(response), target, started);
+    signal.throwIfAborted();
+    return result;
   } catch (error) {
     if (signal.aborted || error instanceof ShowcaseError) throw error;
     throw new ShowcaseError($t("panel-showcase.text_9adcf00329"));
