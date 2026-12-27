@@ -121,7 +121,9 @@ test("delegated StarRail originals preserve the configured provider recall callb
     await f.consent(); await f.deliver(f.sourceA, f.command, "b");
     await f.configure({ original_pic: true, back_call_original_pic: true, back_call_original_pic_time: 1 });
     expect(await f.requestOriginal()).toBe(true); expect(f.imageSends()).toHaveLength(2);
-    const id = f.imageSends().at(-1)?.receipt.messageId;
+    const receipt = f.imageSends().at(-1)?.receipt;
+    if (receipt?.status !== "accepted") throw Error("expected accepted original-image receipt");
+    const id = receipt.messageId;
     expect(id).toBeDefined();
     await Bun.sleep(1_100);
     expect(f.recallCalls).toEqual([id!]); expect(f.networkRequests).toBe(0);
