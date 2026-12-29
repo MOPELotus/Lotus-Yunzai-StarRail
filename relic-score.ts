@@ -11,6 +11,7 @@ import { object, type PanelAvatar } from "./panel-model.ts";
 
 type Json = Record<string, unknown>;
 type Roll = { key: string; value: number; rolls?: number; eff?: number };
+type Relic = PanelAvatar["relics"][number];
 type Weights = Readonly<Record<string, number>>;
 type WeightedAttribute = { weight: number; fixWeight: number; mark: number };
 const characters: Readonly<Record<string, { hp: number; atk: number; def: number }>> = baseStats;
@@ -144,6 +145,26 @@ function rollValue(part: PanelAvatar["relics"][number], values: Json) {
   return { main: { key, value }, sub };
 }
 
+function hpReferencedRopeMain(characterId: string, part: Relic, main: Roll,
+  attrs: Readonly<Record<string, WeightedAttribute>>, values: Json): number | undefined {
+  if (characterId !== "1507" || part.slot !== 6 || main.key !== "recharge") return;
+  const { rarity, level } = part;
+  if (rarity === undefined || !Number.isInteger(rarity) || rarity < 2 || rarity > 5 ||
+      level === undefined || !Number.isSafeInteger(level) || level < 0 || level > rarity * 3) return;
+  const metadata = object(object(object(values.starData)?.[rarity])?.main);
+  const hp = object(metadata?.hp), recharge = object(metadata?.recharge);
+  const hpBase = parse(hp?.base), hpStep = parse(hp?.step);
+  const rechargeBase = parse(recharge?.base), rechargeStep = parse(recharge?.step);
+  if (hpBase === undefined || hpStep === undefined || rechargeBase === undefined || rechargeStep === undefined) return;
+  const hpAtLevel = hpBase + hpStep * level, rechargeAtLevel = rechargeBase + rechargeStep * level;
+  const weight = attrs.recharge?.weight;
+  if (!Number.isFinite(hpAtLevel) || hpAtLevel <= 0 || !Number.isFinite(rechargeAtLevel) || rechargeAtLevel <= 0 ||
+      weight === undefined || !Number.isFinite(weight) || weight <= 0 || !Number.isFinite(main.value) || main.value < 0) return;
+  // Only this main stat uses the matching HP main-stat reference; substat units remain unchanged.
+  const points = main.value / rechargeAtLevel * hpAtLevel / attrRules.hp!.value * weight / 4;
+  return Number.isFinite(points) ? points : undefined;
+}
+
 const rankBands = ["D", "C", "B", "A", "S", "SS", "SSS", "ACE"];
 const grade = (mark: number) => rankBands[Math.floor(mark / 7)] ?? "MAX";
 const elements = new Set(Object.values(damageAttribute));
@@ -174,7 +195,7 @@ export function scoreStarRailRelics(avatar: PanelAvatar, options: {
       entry.eff += eff ?? 0;
       combined.set(key, entry);
     }
-    const result = scorePart(part.slot, roll);
+    const result = scorePart(part, roll);
     total += result._mark;
     artis[part.slot] = result;
   }
@@ -183,7 +204,8 @@ export function scoreStarRailRelics(avatar: PanelAvatar, options: {
   const allAttr = [...combined.values()].sort((a, b) => a.eff - b.eff).reverse().slice(0, 9).map(item => shownRoll(item, 0));
   return { charCfg: cfg, artis, allAttr, charWeight, mark: total.toFixed(1), markClass: grade(total / 6), incomplete: avatar.relics.length - Object.keys(artis).length };
 
-  function scorePart(slot: number, roll: { main: Roll; sub: readonly Roll[] }) {
+  function scorePart(part: Relic, roll: { main: Roll; sub: readonly Roll[] }) {
+    const slot = part.slot;
     const key = roll.main.key;
     const matching = slot === 5 && damageAttribute[options.element] === key;
     const main = matching ? "dmg" : key;
@@ -192,10 +214,11 @@ export function scoreStarRailRelics(avatar: PanelAvatar, options: {
     let pMax = posMaxMark[String(slot)] ?? 0;
     const ignored = ignoreMain.includes(slot);
     const variable = slot >= 3 && !ignored;
+    const referenceMain = hpReferencedRopeMain(avatar.id, part, roll.main, attrs, values);
     if (variable) {
       const best = posMaxMark[`m${slot}`] ?? 0;
       if (key !== "recharge" && best > 0) factor = Math.min(1, Math.max(0, (attrs[main]?.weight ?? 0) / best));
-      score += (attrs[main]?.mark ?? 0) * roll.main.value / 4;
+      score += referenceMain ?? (attrs[main]?.mark ?? 0) * roll.main.value / 4;
       pMax = Math.max(pMax, (attrs[main]?.fixWeight ?? 0) * 2 + subMaximum(attrs, main));
     }
     const sub = roll.sub.map(attr => {
@@ -204,9 +227,10 @@ export function scoreStarRailRelics(avatar: PanelAvatar, options: {
       return shownRoll(attr, points);
     });
     const result = pMax > 0 ? Math.min(score * (1 + factor) / 2 / pMax * 66, 70) : 0;
-    const displayMain = ignored ? 0 : (attrs[elements.has(key) ? "dmg" : key]?.mark ?? 0) * roll.main.value / 4 + 0.01;
+    const displayMain = ignored ? 0 : (referenceMain ?? (attrs[elements.has(key) ? "dmg" : key]?.mark ?? 0) * roll.main.value / 4) + 0.01;
     return { _mark: result, mark: result.toFixed(1), markClass: grade(result), pMax, mainFactor: (1 + factor) / 2,
-      ignoreMain: ignored, main: shownRoll(roll.main, displayMain), attrs: sub };
+      ignoreMain: ignored, main: shownRoll(roll.main, displayMain), attrs: sub,
+      ...(referenceMain === undefined ? {} : { mainStatReference: "hp" as const }) };
   }
 }
 

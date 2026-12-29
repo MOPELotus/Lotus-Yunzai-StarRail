@@ -51,3 +51,5 @@
 ## 千冶•刃遗器评分权重
 
 基础权重继承上游 miao-plugin（MIT 协议）固定版本 https://github.com/yoimiya-kokomi/miao-plugin/blob/8ba68eb2623e24d6fd782611be32211ecc6ce623/resources/meta-sr/artifact/artis-mark.js ，原值为 hp 100、speed 50、recharge 50。保留原来源与 MIT 许可，仅本地局部将千冶•刃（ID 1507）的 speed 与 recharge 调整为 100，其余权重不变。
+
+Lotus-Yunzai 局部适配说明：参考 <https://github.com/yoimiya-kokomi/miao-plugin/blob/8ba68eb2623e24d6fd782611be32211ecc6ce623/models/artis/ArtisMark.js> （保留 MIT 许可），仅对千冶•刃（ID 1507）连结绳 recharge 主词条按同稀有度、同强化等级 hp/recharge 元数据等比校准并同步 score 与 main，缺失时回退原分；其余规则、基准与权重不变，非上游全量采用。

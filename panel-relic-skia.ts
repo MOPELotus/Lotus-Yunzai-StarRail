@@ -10,7 +10,7 @@ type ListModel = Awaited<ReturnType<typeof makePanelRelicListCard>>;
 type MarkModel = NonNullable<Awaited<ReturnType<typeof makePanelRelicCard>>>;
 type Renderer = "auto" | "gpu";
 type Part = ListModel["artis"][number];
-type MarkPart = Pick<Part, "mark" | "markClass" | "main" | "attrs" | "name" | "img" | "ignoreMain" | "pMax" | "mainFactor"> & {
+type MarkPart = Pick<Part, "mark" | "markClass" | "main" | "attrs" | "name" | "img" | "ignoreMain" | "pMax" | "mainFactor" | "mainStatReference"> & {
   readonly level: string | number;
 };
 type Style = ReturnType<typeof styles>;
@@ -190,8 +190,10 @@ export async function renderStarRailRelicMark(model: MarkModel, theme: string, m
       attr.title === "治疗加成" ? "—" : fmtMark(config.weight), fmtMark(config.weight / 3)]];
   });
   const slots = ["1", "2", "3", "4", "5", "6"];
+  const mainNotes = parts.some(([, part]) => part.mainStatReference === "hp")
+    ? [...ruleNotes, $t("panel-relic-skia.mortenax-recharge-main-note")] : ruleNotes;
   const sections = [
-    section($t("panel-relic-skia.text_acf83a0706", { "name": data.name, "classTitle": charCfg.classTitle }), [$t("panel-relic-skia.text_86de52d178"), $t("panel-relic-skia.text_57526346b5"), $t("panel-relic-skia.text_c516c07c73"), $t("panel-relic-skia.text_139bdd3b8d"), $t("panel-relic-skia.text_0b4c47ddbc"), $t("panel-relic-skia.text_15d8868a40")], weightRows, ruleNotes),
+    section($t("panel-relic-skia.text_acf83a0706", { "name": data.name, "classTitle": charCfg.classTitle }), [$t("panel-relic-skia.text_86de52d178"), $t("panel-relic-skia.text_57526346b5"), $t("panel-relic-skia.text_c516c07c73"), $t("panel-relic-skia.text_139bdd3b8d"), $t("panel-relic-skia.text_0b4c47ddbc"), $t("panel-relic-skia.text_15d8868a40")], weightRows, mainNotes),
     section($t("panel-relic-skia.text_de922572d4"), [$t("panel-relic-skia.text_1fb4d574da"), $t("panel-relic-skia.text_f045b9ca8f"), $t("panel-relic-skia.text_d3db5e5606"), $t("panel-relic-skia.text_3a28422f1f"), $t("panel-relic-skia.text_ee5d390496"), $t("panel-relic-skia.text_12a2aadcf0"), $t("panel-relic-skia.text_231e8863ee")], [
       [$t("panel-relic-skia.text_ed894aabbe"), ...slots.map(slot => fmtMark((charCfg.posMaxMark[slot] ?? 0) / 6))],
       [$t("panel-relic-skia.text_07808af625"), ...slots.map(slot => charCfg.posMaxMark[slot] ? `${(66 / (points * charCfg.posMaxMark[slot]!) * 100).toFixed(1)}%` : "—")],

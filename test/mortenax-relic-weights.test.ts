@@ -44,7 +44,7 @@ test("both viable boot and rope main stats retain meaningful scores with identic
     { slot: 4, type: 32, value: "43.2%", key: "hp", mark: "40.0" },
     { slot: 4, type: 51, value: "25.03", key: "speed", mark: "39.4" },
     { slot: 6, type: 32, value: "43.2%", key: "hp", mark: "39.0" },
-    { slot: 6, type: 54, value: "19.44%", key: "recharge", mark: "33.4" },
+    { slot: 6, type: 54, value: "19.44%", key: "recharge", mark: "39.0" },
   ];
   for (const sample of samples) {
     const result = scoreStarRailRelics(avatar(sample.slot, sample.type, sample.value), options)!;
