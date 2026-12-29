@@ -47,3 +47,7 @@
 
 
 基于 [yoimiya-kokomi/miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin/commit/8ba68eb2623e24d6fd782611be32211ecc6ce623)（SHA `8ba68eb2623e24d6fd782611be32211ecc6ce623`，MIT 许可，已由 GitHub license API 及本地 `plugins/genshin/panel/miao/LICENSE` 核实）的公开展柜机制，扩展原神与星铁自定义展柜 URL、显示名称及多格式兼容；既有数据源保持不变，配置由主人鉴权保存，请求仅发送公开 UID 且不附带账号凭据；仅限当前适用范围，未全量移植旧插件。
+
+## 千冶•刃遗器评分权重
+
+基础权重继承上游 miao-plugin（MIT 协议）固定版本 https://github.com/yoimiya-kokomi/miao-plugin/blob/8ba68eb2623e24d6fd782611be32211ecc6ce623/resources/meta-sr/artifact/artis-mark.js ，原值为 hp 100、speed 50、recharge 50。保留原来源与 MIT 许可，仅本地局部将千冶•刃（ID 1507）的 speed 与 recharge 调整为 100，其余权重不变。
