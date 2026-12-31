@@ -45,7 +45,7 @@ async function loadArt(model: Model, theme: string) {
   const asset = (relative: string) => themeArt(theme, relative);
   const element = Object.hasOwn(elementNames, model.element) ? elementNames[model.element] : "sr";
   const [back, ring, texture, icons, unusedRolls, rolls, activeRolls, hp, atk, def] = await Promise.all([
-    asset(`common/bg/bg-${element}.webp`), asset(`common/bg/talent-${element}.webp`), asset("common/cont/card-bg.png"),
+    asset(`common/bg/long/bg-${element}.webp`).then(image => image ?? asset(`common/bg/bg-${element}.webp`)), asset(`common/bg/talent-${element}.webp`), asset("common/cont/card-bg.png"),
     asset("character/imgs/icon-sr.png"), ...[0, 1, 2].map(i => asset(`character/imgs/up-num-icon${i}.png`)), ...["hp", "atk", "def"].map(key => asset(`meta-sr/public/icons/attr-${key}.webp`)),
   ]);
   return { back, ring, texture, icons, rolls: [unusedRolls, rolls, activeRolls], coneIcons: { hp, atk, def }, get: (url: string | undefined) => url ? files.get(url) : undefined };
