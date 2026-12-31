@@ -1,4 +1,3 @@
-import { drawPanelBackground } from "../../packages/skia/panel-background.ts";
 import { readPublicArkPanelStats, readLocalArkPanelPosition, drawArkPanelStats, arkPanelHeight, type ArkPanelStats } from "../../packages/skia/ark-panel.ts";
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
@@ -144,7 +143,7 @@ export async function renderStarRailPanelDetail(model: Model, theme: string, mod
     }
 
     fill(ctx, "#242e45", 0, 0, width, height);
-    drawPanelBackground(ctx, art.back, width, height);
+    picture(ctx, art.back, 0, 0, width, height, "cover", 0, 0);
     rounded(ctx, 8, 115, 584, 405, 5);
     ctx.strokeStyle = "#ffffff40";
     ctx.stroke();
@@ -174,7 +173,7 @@ export async function renderStarRailPanelDetail(model: Model, theme: string, mod
     ctx.clip();
     if (art.get(data.imgs.splash)) {
       ctx.filter = "blur(2px)";
-      drawPanelBackground(ctx, art.back, width, height);
+      picture(ctx, art.back, 0, 0, width, height, "cover", 0, 0);
       picture(ctx, art.get(data.imgs.splash), -545, 0, 1400, 520);
       ctx.filter = "none";
     }
