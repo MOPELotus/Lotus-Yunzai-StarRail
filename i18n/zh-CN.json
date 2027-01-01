@@ -895,6 +895,14 @@
     "pay-log": {
       "description": "本人充值记录命令、文字分页、月卡/战令/商品映射",
       "source": "plugins/starrail/pay-log-command.ts"
+    },
+    "panel-damage-rules.characters.ellen": {
+      "description": "星穹铁道数据已依据 miao-plugin 指定提交（3c448ed204efb76657a8cfcca6ca9d133e12a269，MIT）仅同步耀嘉音/艾莲伤害及辅助效果、光锥「闪亮如她」/「雨天请勿排班」效果与遗器评分权重，并保留千冶•刃本地修复及历史 fork 规则。",
+      "source": "plugins/starrail/panel-damage-rules/characters/ellen.ts"
+    },
+    "panel-damage-rules.characters.astra-yao": {
+      "description": "星穹铁道数据已依据 miao-plugin 指定提交（3c448ed204efb76657a8cfcca6ca9d133e12a269，MIT）仅同步耀嘉音/艾莲伤害及辅助效果、光锥「闪亮如她」/「雨天请勿排班」效果与遗器评分权重，并保留千冶•刃本地修复及历史 fork 规则。",
+      "source": "plugins/starrail/panel-damage-rules/characters/astra-yao.ts"
     }
   },
   "messages": {
@@ -3820,7 +3828,42 @@
     "panel-showcase-config.customNameLabel": "星铁自定义服务名称",
     "panel-showcase-config.customUrlLabel": "星铁自定义面板地址",
     "panel-showcase-config.customNameHint": "面板卡片显示名称，留空则使用默认名称；卡片仅展示名称，不展示 URL",
-    "panel-showcase-config.customUrlHint": "公开展柜 HTTP(S) 地址，支持 {uid} 占位符、路径前缀或末尾 = 参数；禁止包含用户名、密码或 # 片段，仅发送公开 UID，不附带账号凭据"
+    "panel-showcase-config.customUrlHint": "公开展柜 HTTP(S) 地址，支持 {uid} 占位符、路径前缀或末尾 = 参数；禁止包含用户名、密码或 # 片段，仅发送公开 UID，不附带账号凭据",
+    "panel-damage-rules.characters.ellen.upstream_0": "普攻伤害",
+    "panel-damage-rules.characters.ellen.upstream_1": "战技伤害",
+    "panel-damage-rules.characters.ellen.upstream_2": "战技相邻目标伤害",
+    "panel-damage-rules.characters.ellen.upstream_3": "终结技伤害",
+    "panel-damage-rules.characters.ellen.upstream_4": "终结技·咬痕额外伤害",
+    "panel-damage-rules.characters.ellen.upstream_5": "强化普攻·冰海潜游式",
+    "panel-damage-rules.characters.ellen.upstream_6": "强化普攻·相邻目标伤害",
+    "panel-damage-rules.characters.ellen.upstream_7": "强化普攻·额外伤害(每点额外咬合力)",
+    "panel-damage-rules.characters.ellen.upstream_8": "天赋·鲨牙布追加攻击",
+    "panel-damage-rules.characters.ellen.upstream_9": "欧阳青瓜",
+    "panel-damage-rules.characters.ellen.upstream_10": "战技·咬痕：目标受到的普攻伤害提高[aEnemydmg]%",
+    "panel-damage-rules.characters.ellen.upstream_11": "行迹-漫游模式：暴击伤害提高[cdmg]%，计入2名我方目标时造成的伤害额外提高[dmg]%",
+    "panel-damage-rules.characters.ellen.upstream_12": "1魂：冰海潜游式冰属性抗性穿透提高[kx]%",
+    "panel-damage-rules.characters.ellen.upstream_13": "2魂：下一次冰海潜游式暴击伤害提高[a2Cdmg]%",
+    "panel-damage-rules.characters.ellen.upstream_14": "4魂：冰海潜游式无视[a2Ignore]%防御力",
+    "panel-damage-rules.characters.ellen.upstream_15": "6魂：冰海潜游式冰属性抗性穿透提高[kx]%",
+    "panel-damage-rules.characters.astra-yao.upstream_0": "普攻伤害",
+    "panel-damage-rules.characters.astra-yao.upstream_1": "强化普攻·高歌，倾落华彩",
+    "panel-damage-rules.characters.astra-yao.upstream_2": "终结技伤害",
+    "panel-damage-rules.characters.astra-yao.upstream_3": "终结技·附加伤害",
+    "panel-damage-rules.characters.astra-yao.upstream_4": "战技提升我方全体攻击力",
+    "panel-damage-rules.characters.astra-yao.upstream_5": "欧阳青瓜",
+    "panel-damage-rules.characters.astra-yao.upstream_6": "战技：我方全体攻击力提高[atkPlus]",
+    "panel-damage-rules.characters.astra-yao.upstream_7": "终结技结界：敌方全体受到的伤害提高[enemydmg]%",
+    "panel-damage-rules.characters.astra-yao.upstream_8": "天赋·切分音：我方全体普攻伤害提高[aDmg]%",
+    "panel-damage-rules.characters.astra-yao.upstream_9": "行迹-幻想音阶：暴击率提高[cpct]%，攻击力超出2000的部分每200点提高[cdmg]%暴击伤害",
+    "panel-damage-rules.characters.astra-yao.upstream_10": "行迹-不夜巡演：拥有切分音时我方全体造成的伤害提高[dmg]%",
+    "panel-damage-rules.characters.astra-yao.upstream_11": "2魂：我方全体攻击力额外提高[atkPlus]",
+    "panel-damage-rules.characters.astra-yao.upstream_12": "2魂：每个切分音使我方全体暴击伤害提高[cdmg]%，最多提高40%",
+    "panel-damage-rules.characters.astra-yao.upstream_13": "4魂：高歌，倾落华彩伤害倍率提高[a2Pct]%，终结技伤害倍率提高[qPct]%",
+    "panel-damage-rules.characters.astra-yao.upstream_14": "6魂：结界持续期间我方全体全属性抗性穿透提高[kx]%",
+    "panel-damage-rules.weapons.harmony.upstream_0101_1": "施放终结技后使我方全体行动提前24%，暴击伤害提高[cdmg]%，持续4回合",
+    "panel-damage-rules.weapons.destruction.upstream_0101_2": "持有【零食】时攻击力提高[atkPct]%",
+    "panel-damage-rules.weapons.destruction.upstream_0101_3": "持有【冰饮】时普攻和终结技伤害无视目标[aIgnore]%防御力",
+    "panel-damage-rules.weapons.destruction.upstream_0101_4": "同时持有【零食】和【冰饮】时，普攻和终结技伤害额外无视目标[aIgnore]%防御力。"
   },
   "parameters": {
     "account-report-renderer.text_47c5c11c00": {
@@ -5103,6 +5146,41 @@
     "account-report-renderer.archive-summary": {
       "length": "已归档月份数",
       "value2": "统计周期总月数"
-    }
+    },
+    "panel-damage-rules.characters.ellen.upstream_0": {},
+    "panel-damage-rules.characters.ellen.upstream_1": {},
+    "panel-damage-rules.characters.ellen.upstream_2": {},
+    "panel-damage-rules.characters.ellen.upstream_3": {},
+    "panel-damage-rules.characters.ellen.upstream_4": {},
+    "panel-damage-rules.characters.ellen.upstream_5": {},
+    "panel-damage-rules.characters.ellen.upstream_6": {},
+    "panel-damage-rules.characters.ellen.upstream_7": {},
+    "panel-damage-rules.characters.ellen.upstream_8": {},
+    "panel-damage-rules.characters.ellen.upstream_9": {},
+    "panel-damage-rules.characters.ellen.upstream_10": {},
+    "panel-damage-rules.characters.ellen.upstream_11": {},
+    "panel-damage-rules.characters.ellen.upstream_12": {},
+    "panel-damage-rules.characters.ellen.upstream_13": {},
+    "panel-damage-rules.characters.ellen.upstream_14": {},
+    "panel-damage-rules.characters.ellen.upstream_15": {},
+    "panel-damage-rules.characters.astra-yao.upstream_0": {},
+    "panel-damage-rules.characters.astra-yao.upstream_1": {},
+    "panel-damage-rules.characters.astra-yao.upstream_2": {},
+    "panel-damage-rules.characters.astra-yao.upstream_3": {},
+    "panel-damage-rules.characters.astra-yao.upstream_4": {},
+    "panel-damage-rules.characters.astra-yao.upstream_5": {},
+    "panel-damage-rules.characters.astra-yao.upstream_6": {},
+    "panel-damage-rules.characters.astra-yao.upstream_7": {},
+    "panel-damage-rules.characters.astra-yao.upstream_8": {},
+    "panel-damage-rules.characters.astra-yao.upstream_9": {},
+    "panel-damage-rules.characters.astra-yao.upstream_10": {},
+    "panel-damage-rules.characters.astra-yao.upstream_11": {},
+    "panel-damage-rules.characters.astra-yao.upstream_12": {},
+    "panel-damage-rules.characters.astra-yao.upstream_13": {},
+    "panel-damage-rules.characters.astra-yao.upstream_14": {},
+    "panel-damage-rules.weapons.harmony.upstream_0101_1": {},
+    "panel-damage-rules.weapons.destruction.upstream_0101_2": {},
+    "panel-damage-rules.weapons.destruction.upstream_0101_3": {},
+    "panel-damage-rules.weapons.destruction.upstream_0101_4": {}
   }
 }

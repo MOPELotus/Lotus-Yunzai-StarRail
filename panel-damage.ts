@@ -105,6 +105,8 @@ import * as robinDahlia from "./panel-damage-rules/characters/robin-dahlia.ts";
 import * as aventurineElation from "./panel-damage-rules/characters/aventurine-elation.ts";
 import * as tohsakaRin from "./panel-damage-rules/characters/tohsaka-rin.ts";
 import * as silverWolfElation from "./panel-damage-rules/characters/silver-wolf-elation.ts";
+import * as ellen from "./panel-damage-rules/characters/ellen.ts";
+import * as astraYao from "./panel-damage-rules/characters/astra-yao.ts";
 import * as cerydra from "./panel-damage-rules/characters/cerydra.ts";
 import hunt from "./panel-damage-rules/weapons/hunt.ts";
 import nihility from "./panel-damage-rules/weapons/nihility.ts";
@@ -143,6 +145,7 @@ type Character = {
 };
 const setRules: Readonly<Record<string, Readonly<Record<number, Buff | Buff[]>>>> = relicRules;
 const destructionCones = {
+  "23066": "雨天请勿排班",
   "20002": "天倾",
   "20009": "乐圮",
   "20016": "俱殁",
@@ -258,6 +261,7 @@ const remembranceCones = {
   "24005": "记忆永不落幕",
 };
 const harmonyCones = {
+  "23067": "闪亮如她",
   "20005": "齐颂",
   "20012": "轮契",
   "20019": "调和",
@@ -528,6 +532,8 @@ const characters: ReadonlyMap<string, Character> = new Map(Object.entries({
     cones: elationCones },
   "1412": { name: "刻律德菈", element: "风", path: "同谐", traces: [101, 102, 103], rule: cerydra,
     cones: harmonyCones },
+  "1514": { name: "艾莲", element: "冰", path: "毁灭", traces: [101], rule: ellen, cones: destructionCones },
+  "1515": { name: "耀嘉音", element: "量子", path: "同谐", traces: [101, 103], rule: astraYao, cones: harmonyCones },
 } satisfies Record<string, Character>));
 export const personalDamageNames = [...characters.values()].map(({ name }) => name).join("、");
 export const personalDamageEnemyLevel = 80;

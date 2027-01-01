@@ -164,6 +164,31 @@ export default function (staticIdx: StaticIndex, keyIdx: DynamicIndex): WeaponRu
           }
         }
       }
+    ],
+    雨天请勿排班: [
+      staticIdx(1, 'cdmg'),
+      staticIdx(2, 'recharge'),
+      (tables) => {
+        return {
+          title: $t("panel-damage-rules.weapons.destruction.upstream_0101_2"),
+          check: ({ params }) => params.rainFood !== false,
+          data: { atkPct: tables[3] }
+        }
+      },
+      (tables) => {
+        return {
+          title: $t("panel-damage-rules.weapons.destruction.upstream_0101_3"),
+          check: ({ params }) => params.rainIceDrink !== false,
+          data: { aIgnore: tables[4], qIgnore: tables[4] }
+        }
+      },
+      (tables) => {
+        return {
+          title: $t("panel-damage-rules.weapons.destruction.upstream_0101_4"),
+          check: ({ params }) => params.rainGoodMood !== false,
+          data: { aIgnore: tables[5], qIgnore: tables[5] }
+        }
+      }
     ]
   }
 }

@@ -82,6 +82,10 @@ export default function (staticIdx: StaticIndex, keyIdx: DynamicIndex): WeaponRu
     金血铭刻的时代: [staticIdx(1, 'atkPct')],
     // The original catalog has these cones, but the personal damage engine has no effect definitions for them.
     追逐风的时候: [],
-    回到大地的飞行: []
+    回到大地的飞行: [],
+    闪亮如她: [
+      staticIdx(1, 'atkPct'),
+      keyIdx($t("panel-damage-rules.weapons.harmony.upstream_0101_1"), 'cdmg', 2)
+    ]
   }
 }
